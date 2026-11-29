@@ -4,7 +4,7 @@ An offline, native Android home screen built with Kotlin and Jetpack Compose. A 
 
 ## Install
 
-Open the **Actions** tab, select a successful **Build and test AURA** run, and download **Project-AURA-debug** from Artifacts. Extract the ZIP and open the APK on your Android phone. If prompted, allow installation from the app you used to open it. Alternatively, enable USB debugging and run `adb install -r app-debug.apk`. Each hosted run uses a debug signing key. For repeated upgrades, build locally with the same debug key.
+Download **Project-AURA-debug.apk** from the newest preview under **Releases**. To download the same build through Actions, open the **Actions** tab, select a successful **Build and test AURA** run, and download **Project-AURA-debug** from Artifacts. Extract the ZIP and open the APK on your Android phone. If prompted, allow installation from the app you used to open it. Alternatively, enable USB debugging and run `adb install -r app-debug.apk`. Each hosted run uses a debug signing key. For repeated upgrades, build locally with the same debug key.
 
 For Android Studio, open this repository, install SDK Platform 35 and Build Tools 34.0.0, choose JDK 17 and run the app module. From a terminal run `./gradlew assembleDebug` (Windows: `gradlew.bat assembleDebug`). The APK is under `app/build/outputs/apk/debug/`. The first build requires internet access.
 
@@ -30,4 +30,4 @@ Settings includes a motion switch and previews for idle, listening, processing, 
 
 The app module separates launcher intents and lifecycle, Compose UI, animation, settings, navigation and ViewModel state. Animation preference survives relaunch. Home status is checked on resume. Unsupported settings activities fall back to default-app settings, then general settings and finally visible manual instructions.
 
-Run `./gradlew connectedDebugAndroidTest` on a disposable English AOSP emulator with its stock launcher selected. The device test sets AURA as Home, long-presses the core, cancels Disable, confirms Disable, chooses the stock launcher through Android Settings, and verifies Home returns there. It restores the original component in a finally block. CI runs this test before publishing the debug APK. OEM settings screens vary, so repeat the three-step recovery flow on your target device.
+Run `./gradlew connectedDebugAndroidTest` on a disposable English AOSP emulator with its stock launcher selected. The device test selects AURA through the Android Home role prompt, long-presses the core, cancels Disable, confirms Disable, chooses the stock launcher through Android Settings, and verifies Home returns there. It restores the original component in a finally block. CI runs this test before publishing the debug APK. OEM settings screens vary, so repeat the three-step recovery flow on your target device.
