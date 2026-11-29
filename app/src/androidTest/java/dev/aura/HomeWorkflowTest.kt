@@ -1,11 +1,15 @@
 package dev.aura
 
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.ComponentName
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
+import java.io.ByteArrayOutputStream
+import java.util.regex.Pattern
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -21,20 +25,29 @@ class HomeWorkflowTest {
     private fun tap(text: String) = requireNotNull(device.wait(Until.findObject(By.text(text)), 12000)) { "Missing: $text" }.click()
 
     @Test fun cancelDisableThenRestoreStockHome() {
-        val original = resolvedHome()
-        val stock = requireNotNull(ComponentName.unflattenFromString(original))
-        check(stock.packageName != "android" && stock.packageName != "dev.aura") { "Start the emulator with its stock launcher selected" }
+        val current = ComponentName.unflattenFromString(resolvedHome())
+        val stock = if (current != null && current.packageName !in setOf("android", "dev.aura")) {
+            current
+        } else {
+            // A clean AOSP image can resolve HOME to ResolverActivity after installing a second launcher.
+            val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+            val info = pm.queryIntentActivities(home, PackageManager.MATCH_DEFAULT_ONLY)
+                .first { it.activityInfo.packageName == "com.android.launcher3" }.activityInfo
+            ComponentName(info.packageName, info.name).also {
+                shell("cmd package set-home-activity " + it.flattenToString())
+            }
+        }
         val label = pm.getApplicationLabel(pm.getApplicationInfo(stock.packageName, 0)).toString()
         try {
             shell("am start -W -n dev.aura/.launcher.HomeActivity")
             requireNotNull(device.wait(Until.findObject(By.descStartsWith("AURA core")), 15000)).click()
             tap("Set AURA as default")
             tap("Project AURA")
-            val confirm = requireNotNull(device.wait(Until.findObject(By.text(java.util.regex.Pattern.compile("(?i)set as default|ok|allow|always"))), 8000)) {
+            val confirm = requireNotNull(device.wait(Until.findObject(By.text(Pattern.compile("(?i)set as default|ok|allow|always"))), 8000)) {
                 "Missing Android home role confirmation"
             }
             confirm.click()
-            assertTrue(device.wait(Until.gone(By.text(java.util.regex.Pattern.compile("(?i)set as default|ok|allow|always"))), 8000))
+            assertTrue(device.wait(Until.gone(By.text(Pattern.compile("(?i)set as default|ok|allow|always"))), 8000))
             assertTrue(resolvedHome().startsWith("dev.aura/"))
             device.pressHome()
             requireNotNull(device.wait(Until.findObject(By.descStartsWith("AURA core")), 15000)).longClick()
@@ -47,6 +60,12 @@ class HomeWorkflowTest {
             device.pressHome()
             assertTrue(device.wait(Until.hasObject(By.pkg(stock.packageName).depth(0)), 15000))
             assertEquals(stock.packageName, ComponentName.unflattenFromString(resolvedHome())?.packageName)
+        } catch (failure: Throwable) {
+            val hierarchy = ByteArrayOutputStream()
+            device.dumpWindowHierarchy(hierarchy)
+            val labels = Regex("""(?:text|content-desc|resource-id)="([^"]+)"""")
+                .findAll(hierarchy.toString("UTF-8")).map { it.groupValues[1] }.distinct().joinToString()
+            throw AssertionError("Screen: $labels", failure)
         } finally {
             shell("cmd package set-home-activity " + stock.flattenToString())
             device.pressHome()
