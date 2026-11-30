@@ -24,6 +24,35 @@ class HomeWorkflowTest {
     private fun resolvedHome() = shell("cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME").lineSequence().last()
     private fun tap(text: String) = requireNotNull(device.wait(Until.findObject(By.text(text)), 12000)) { "Missing: $text" }.click()
 
+    @Test fun orbitStartsEmptyAndStopsAtFive() {
+        val prefs = inst.targetContext.getSharedPreferences("orbit_apps", 0)
+        prefs.edit().clear().commit()
+        shell("am start -W -a android.intent.action.MAIN -c android.intent.category.HOME -n dev.aura/.launcher.HomeActivity")
+        val core = By.descStartsWith("AURA core")
+        try {
+            requireNotNull(device.wait(Until.findObject(core), 10000)).click()
+            val add = By.desc("Add app")
+            repeat(5) {
+                requireNotNull(device.wait(Until.findObject(add), 10000)).click()
+                val option = requireNotNull(device.wait(Until.findObject(By.descStartsWith("Choose app ")), 10000))
+                option.click()
+                assertTrue(device.wait(Until.gone(By.text("Add a favorite")), 5000))
+            }
+            assertEquals(5, prefs.all.size)
+            assertFalse(device.hasObject(add))
+            val pinned = requireNotNull(ComponentName.unflattenFromString(prefs.getString("app0", "")!!))
+            val label = pm.getActivityInfo(pinned, 0).loadLabel(pm).toString()
+            requireNotNull(device.wait(Until.findObject(By.desc(label)), 5000)).longClick()
+            tap("Remove")
+            assertTrue(device.wait(Until.hasObject(add), 5000))
+            assertEquals(4, prefs.all.size)
+            device.pressBack()
+        } finally {
+            prefs.edit().clear().commit()
+            device.pressHome()
+        }
+    }
+
     @Test fun cancelDisableThenRestoreStockHome() {
         val current = ComponentName.unflattenFromString(resolvedHome())
         val stock = if (current != null && current.packageName !in setOf("android", "dev.aura")) {

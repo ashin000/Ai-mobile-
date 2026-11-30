@@ -1,6 +1,6 @@
 # Project AURA
 
-An offline, native Android home screen built with Kotlin and Jetpack Compose. A single animated core sits at the center of a black screen. Tap the core to ask AURA a question. Long-press for launcher settings. Android 8.0 or later is required.
+An offline, native Android home screen built with Kotlin and Jetpack Compose. A single animated core sits at the center of a black screen. Tap the core to reveal your five-app orbit. Tap the center again to ask a question. Long-press for launcher settings. Android 8.0 or later is required.
 
 ## Install
 
@@ -10,7 +10,7 @@ Before Android Studio sync or a command-line build, run `python3 scripts/prepare
 
 ## Ask a question
 
-Tap the core → **API keys**. Enter each personal key on your own phone and press its Save button. OpenRouter provides answers through its free-model router. Sarvam reads replies using the Shubh voice. Save only OpenRouter for text replies. You can replace or remove either key here.
+Tap the core twice → **API keys**. Enter each personal key on your own phone and press its Save button. OpenRouter provides answers through its free-model router. Sarvam reads replies using the Shubh voice. Save only OpenRouter for text replies. You can replace or remove either key here.
 
 Choose **தமிழ்**, **Tanglish**, or **English**. Tanglish shows conversational Tamil in Latin letters and keeps familiar English words. For playback, AURA asks for the same wording with Tamil words in Tamil script and sends it to the Tamil voice. Your selection is remembered. Tap **Speak** and ask your question, or type it and tap **Ask**. Voice input runs through bundled multilingual whisper.cpp on this device. OpenRouter receives the question and Sarvam receives the reply text when configured. The phone stores encrypted keys using Android Keystore. Source code, CI and downloadable APKs require no provider credentials.
 
@@ -32,11 +32,17 @@ You can also swipe down from the top to reveal system controls, open Android Set
 
 Long-press the ring to change its color, size and speed. Appearance is saved locally.
 
+## Favorite app orbit
+
+The first tap shows a single **+**. Choose an installed app, then use **+** again until there are five favorites. Tap an app to launch it. Hold a favorite to replace or remove it. Back collapses the orbit. The rings follow your core color.
+
 ## Hands-free commands
 
 On an unlocked phone, open Settings inside AURA, enable **AURA voice actions** in Android Accessibility, return and tap **Start hands-free**. Grant microphone access. Contacts access is used for named messages. Install a local English Android TTS voice for readback. The session shows a microphone notification with a Stop action. You can also stop it from AURA settings. Restart it from the app after a reboot. Listening uses battery.
 
 Say **Hey AURA, open Camera**, **Hey AURA, start a 5 minute timer**, or **Hey AURA, send Good morning to Arun on WhatsApp**. The small offline model translates speech to English for commands and can mishear names or change wording. Listen to the readback. For messages say **confirm** or **cancel**. AURA requires a single matching phone number, an unlocked device, and an exact match for the visible WhatsApp chat name and draft before pressing Send. WhatsApp UI changes may prevent sending. A successful button press does not prove delivery. Delivery requires connectivity. AURA does not support arbitrary tasks in every app.
+
+Navigation commands include **go back**, **go home**, **open recent apps**, and **show notifications**. To operate inside an app, enable **Cross-app screen controls** in AURA settings. Say **Hey AURA, tap Search**, then **confirm**, or **Hey AURA, scroll down**. AURA needs a unique accessible control on the visible unlocked screen. Apps with custom-drawn or unlabeled controls can limit these actions.
 
 The separate Ask screen still uses OpenRouter and Sarvam for general questions and responses.
 

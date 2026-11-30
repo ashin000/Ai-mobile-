@@ -90,6 +90,39 @@ class HandsFreeService : Service() {
             }
         }
         when (task) {
+            is Command.Navigation -> {
+                say(task.readback)
+                val action = when (task) {
+                    Command.Navigation.Back -> android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK
+                    Command.Navigation.Home -> android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME
+                    Command.Navigation.Recents -> android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_RECENTS
+                    Command.Navigation.Notifications -> android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS
+                }
+                val done = withContext(Dispatchers.Main) { !locked() && access?.performGlobalAction(action) == true }
+                if (!done) say("Navigation unavailable. Check AURA voice actions.")
+            }
+            is Command.Tap, is Command.Scroll -> {
+                if (access == null) { say("Enable AURA voice actions first."); return }
+                val root = withContext(Dispatchers.Main) { access.currentAppWindow() }
+                if (root == null) { say("Enable screen controls and open the app you want to control."); return }
+                val window = root.windowId
+                val pkg = root.packageName
+                val target = if (task is Command.Tap) withContext(Dispatchers.Main) { access.button(root,task.label) } else null
+                if (task is Command.Tap) {
+                    if (target == null) { say("I could not identify one visible button named ${task.label}."); return }
+                    say("Tap ${task.label}. Say confirm or cancel.")
+                    if (!ear.listen(true).trim().trimEnd('.', '!').equals("confirm", true)) { say("Cancelled."); return }
+                } else say(if ((task as Command.Scroll).forward) "Scrolling down." else "Scrolling up.")
+                val done = withContext(Dispatchers.Main) {
+                    val current = access.currentAppWindow() ?: return@withContext false
+                    if (current.windowId != window || current.packageName != pkg) return@withContext false
+                    if (task is Command.Tap) {
+                        val now = access.button(current,task.label)
+                        now != null && now == target && now.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
+                    } else access.scroll(current,(task as Command.Scroll).forward)
+                }
+                if (!done) say("Could not perform that action on this screen.")
+            }
             is Command.Open -> {
                 val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
                 val match = packageManager.queryIntentActivities(launcher,0).filter { it.loadLabel(packageManager).toString().equals(task.app,true) }

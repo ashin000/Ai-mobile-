@@ -24,6 +24,15 @@ fun HandsFreeControls() {
         try { context.startForegroundService(Intent(context, HandsFreeService::class.java)); note = "" }
         catch (_: RuntimeException) { note = "Could not start the microphone session." }
     }
+    val prefs = remember { context.getSharedPreferences("voice", Context.MODE_PRIVATE) }
+    var screenControls by remember { mutableStateOf(prefs.getBoolean("screenControls", false)) }
+    Text("Cross-app screen controls")
+    Text("Allow AURA to inspect the visible app locally for spoken tap and scroll commands. Taps need voice confirmation.")
+    Switch(checked = screenControls, onCheckedChange = {
+        prefs.edit().putBoolean("screenControls", it).apply()
+        screenControls = it
+        dev.aura.accessibility.AuraAccessibilityService.active?.updateScope()
+    })
     val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { start() }
     Text("Say “Hey AURA, open Camera”, “Hey AURA, start a 5 minute timer”, or “Hey AURA, send Good morning to Arun on WhatsApp”.")
     Text("Microphone audio stays on this device. Enable voice actions for background app launches and WhatsApp. It checks the visible recipient and message before pressing Send.")

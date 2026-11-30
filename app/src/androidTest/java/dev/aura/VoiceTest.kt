@@ -36,6 +36,9 @@ class VoiceTest {
         assertEquals(msg, command("WhatsApp la Arun ku Good morning send pannu"))
         assertEquals(Command.Timer(5), command("start a 5 minute timer"))
         assertEquals(Command.Open("Camera"), command("Open Camera"))
+        assertEquals(Command.Tap("Search"), command("tap Search"))
+        assertEquals(Command.Scroll(true), command("scroll down"))
+        assertEquals(Command.Navigation.Home, command("go home"))
         assertNull(command("maybe do something elsewhere"))
     }
 }
