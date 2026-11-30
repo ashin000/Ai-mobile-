@@ -44,6 +44,8 @@ Say **Hey AURA, open Camera**, **Hey AURA, start a 5 minute timer**, or **Hey AU
 
 Navigation commands include **go back**, **go home**, **open recent apps**, and **show notifications**. To operate inside an app, enable **Cross-app screen controls** in AURA settings. Say **Hey AURA, tap Search**, then **confirm**, or **Hey AURA, scroll down**. AURA needs a unique accessible control on the visible unlocked screen. Apps with custom-drawn or unlabeled controls can limit these actions.
 
+With **Flexible command phrasing** enabled, AURA sends the transcript of an unrecognized command to OpenRouter to map it to one supported action. It reads back that action and waits for voice confirmation. Standard commands continue to work offline.
+
 The separate Ask screen still uses OpenRouter and Sarvam for general questions and responses.
 
 ## Project and tests

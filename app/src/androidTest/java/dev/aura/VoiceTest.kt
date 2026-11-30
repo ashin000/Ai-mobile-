@@ -30,6 +30,18 @@ class VoiceTest {
         }
         fail("Missing PCM data")
     }
+    @Test fun interpreterOnlyReturnsSupportedLocalActions() {
+        var output = "open Camera"
+        val interpreter = CommandInterpreter { _, _, _ ->
+            org.json.JSONObject().put("choices", org.json.JSONArray().put(org.json.JSONObject()
+                .put("message", org.json.JSONObject().put("content", output))))
+        }
+        assertEquals(Command.Open("Camera"), interpreter.interpret("fixture","bring up my camera")?.second)
+        output = "UNSUPPORTED"
+        assertNull(interpreter.interpret("fixture","unknown action"))
+        output = "go home\ntap Send"
+        assertNull(interpreter.interpret("fixture","unknown action"))
+    }
     @Test fun supportedCommands() {
         val msg = Command.Message("Arun","Good morning")
         assertEquals(msg, command("send Good morning to Arun on WhatsApp"))

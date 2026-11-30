@@ -51,9 +51,10 @@ class HandsFreeService : Service() {
                             val wake = Regex("""^(?:hey|hi|okay|ok)[ ,]+(?:aura|ora|a\.?r\.?a)[.,! ]*(.*)$""",RegexOption.IGNORE_CASE).matchEntire(heard) ?: continue
                             if (locked()) continue
                             val words = wake.groupValues[1].ifBlank { say("Listening."); ear.listen(true) }
-                            val task = command(words)
-                            if (task == null) { say("Try open Camera, start a 5 minute timer, or send Good morning to Arun on WhatsApp."); continue }
-                            try { execute(task,ear) } catch (e: CancellationException) { throw e }
+                            try {
+                                val task = resolve(words, ear) ?: continue
+                                if (!locked()) execute(task,ear)
+                            } catch (e: CancellationException) { throw e }
                             catch (_: Exception) { say("That action could not be completed.") }
                         }
                     }
@@ -64,6 +65,23 @@ class HandsFreeService : Service() {
             finally { stopSelf() }
         }
         return START_NOT_STICKY
+    }
+    private suspend fun resolve(words: String, ear: OfflineEar): Command? {
+        command(words)?.let { return it }
+        if (words.isBlank()) return null
+        if (getSharedPreferences("voice", MODE_PRIVATE).getBoolean("interpret",false)) {
+            val key = dev.aura.assistant.DeviceKeys(this).read(dev.aura.assistant.Provider.Router)
+            if (key == null) { say("Add an OpenRouter key for flexible phrasing."); return null }
+            val interpreted = CommandInterpreter().interpret(key, words)
+            if (interpreted != null) {
+                say("I understood: ${interpreted.first}. Say confirm or cancel.")
+                if (ear.listen(true).trim().trimEnd('.', '!').equals("confirm",true)) return interpreted.second
+                say("Cancelled.")
+                return null
+            }
+        }
+        say("I could not match that request. Try open Camera, tap Search, scroll down, or go home.")
+        return null
     }
     private fun locked() = getSystemService(KeyguardManager::class.java).isDeviceLocked
 

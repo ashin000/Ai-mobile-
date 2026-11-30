@@ -33,6 +33,13 @@ fun HandsFreeControls() {
         screenControls = it
         dev.aura.accessibility.AuraAccessibilityService.active?.updateScope()
     })
+    var interpret by remember { mutableStateOf(prefs.getBoolean("interpret", false)) }
+    Text("Flexible command phrasing")
+    Text("Send an unrecognized command’s words to OpenRouter for interpretation. AURA reads back the proposed action and waits for confirmation.")
+    Switch(checked = interpret, onCheckedChange = {
+        prefs.edit().putBoolean("interpret",it).apply()
+        interpret = it
+    })
     val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { start() }
     Text("Say “Hey AURA, open Camera”, “Hey AURA, start a 5 minute timer”, or “Hey AURA, send Good morning to Arun on WhatsApp”.")
     Text("Microphone audio stays on this device. Enable voice actions for background app launches and WhatsApp. It checks the visible recipient and message before pressing Send.")
