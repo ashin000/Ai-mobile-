@@ -33,3 +33,7 @@ if not (root / "whisper.cpp-1.7.6/CMakeLists.txt").exists():
         tar.extractall(root, filter="data")
 fetch("https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-tiny-q5_1.bin",
       root / "assets/tiny.bin", "818710568da3ca15689e31a743197b520007872ff9576237bda97bd1b469c3d7")
+
+test_assets = root / "test-assets"
+test_assets.mkdir(exist_ok=True)
+shutil.copyfile(root / "whisper.cpp-1.7.6/samples/jfk.wav", test_assets / "jfk.wav")

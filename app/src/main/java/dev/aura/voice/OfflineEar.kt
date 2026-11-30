@@ -52,8 +52,11 @@ class OfflineEar(context: Context) : AutoCloseable {
                 if ((voiced > 0 && quiet > 12800) || (voiced == 0 && elapsed >= waitSeconds * 16000)) break
             }
         } finally { mic.release() }
-        return if (voiced < 2400) "" else decode(handle,audio.copyOf(used),translate).decodeToString().trim()
+        return if (voiced < 2400) "" else transcribe(audio.copyOf(used), translate)
     }
+
+    fun transcribe(samples: ShortArray, translate: Boolean): String =
+        decode(handle, samples, translate).decodeToString().trim()
 
     override fun close() = close(handle)
 }

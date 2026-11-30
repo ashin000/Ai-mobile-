@@ -17,6 +17,7 @@ android {
     ndkVersion = "27.2.12479018"
     externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.22.1" } }
     sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("voice/assets"))
+    sourceSets["androidTest"].assets.srcDir(layout.buildDirectory.dir("voice/test-assets"))
     buildTypes {
         create("preview") {
             initWith(getByName("release"))

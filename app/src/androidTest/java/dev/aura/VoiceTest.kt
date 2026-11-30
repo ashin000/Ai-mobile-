@@ -9,8 +9,26 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class VoiceTest {
-    @Test fun loadBundledRecognizer() {
-        OfflineEar(InstrumentationRegistry.getInstrumentation().targetContext).use { }
+    @Test fun bundledRecognizerTranscribesRecordedSpeechOffline() {
+        val inst = InstrumentationRegistry.getInstrumentation()
+        val wav = inst.context.assets.open("jfk.wav").use { it.readBytes() }
+        val data = java.nio.ByteBuffer.wrap(wav).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        data.position(12)
+        while (data.remaining() >= 8) {
+            val id = ByteArray(4).also { data.get(it) }.decodeToString()
+            val size = data.int
+            if (id == "data") {
+                val pcm = ShortArray(size / 2)
+                data.asShortBuffer().get(pcm)
+                OfflineEar(inst.targetContext).use {
+                    val transcript = it.transcribe(pcm, true)
+                    assertTrue("Unexpected transcript: $transcript", transcript.contains("country", true))
+                }
+                return
+            }
+            data.position(data.position() + size + size % 2)
+        }
+        fail("Missing PCM data")
     }
     @Test fun supportedCommands() {
         val msg = Command.Message("Arun","Good morning")
