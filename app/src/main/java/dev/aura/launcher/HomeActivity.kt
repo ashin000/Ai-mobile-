@@ -1,5 +1,10 @@
 package dev.aura.launcher
 
+import dev.aura.assistant.DeviceKeys
+import dev.aura.assistant.KeyPanel
+import dev.aura.assistant.QuestionPanel
+import androidx.compose.material3.Surface
+import androidx.compose.ui.graphics.Color
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -20,6 +25,7 @@ import dev.aura.ui.Home
 
 class HomeActivity : ComponentActivity() {
     private val model: AuraModel by viewModels()
+    private val keys by lazy { DeviceKeys(this) }
     private val controls by lazy { HomeControl(this) }
     private var defaultHome by mutableStateOf(false)
 
@@ -36,11 +42,20 @@ class HomeActivity : ComponentActivity() {
                 else bars.show(WindowInsetsCompat.Type.systemBars())
             }
             AuraTheme {
-                BackHandler(!home) { model.navigate(Screen.Home) }
-                if (home) Home(model.mode, model.motion && stage == Lifecycle.State.RESUMED) {
-                    model.navigate(Screen.Settings)
-                } else SettingsPanel(defaultHome, model.motion, model::setAnimations,
-                    model::previewMode, controls) { model.navigate(Screen.Home) }
+                var keyReturn by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(Screen.Question) }
+                val back = { model.navigate(if (model.screen == Screen.Keys) keyReturn else Screen.Home) }
+                val openKeys = { keyReturn = model.screen; model.navigate(Screen.Keys) }
+                BackHandler(!home, onBack = back)
+                Surface(color = Color.Black, contentColor = Color.White) {
+                    when (model.screen) {
+                        Screen.Home -> Home(model.mode, model.motion && stage == Lifecycle.State.RESUMED,
+                            { model.navigate(Screen.Question) }, { model.navigate(Screen.Settings) })
+                        Screen.Question -> QuestionPanel(keys, model.motion, openKeys, back)
+                        Screen.Keys -> KeyPanel(keys, back)
+                        Screen.Settings -> SettingsPanel(defaultHome, model.motion, model::setAnimations,
+                            model::previewMode, controls, openKeys, back)
+                    }
+                }
             }
         }
     }

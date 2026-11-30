@@ -43,7 +43,7 @@ private fun Action(title: String, color: Color = Color.White, click: () -> Unit)
 
 @Composable
 fun SettingsPanel(default: Boolean, motion: Boolean, setMotion: (Boolean) -> Unit,
-                  preview: (CoreMode) -> Unit, controls: HomeControl, close: () -> Unit) {
+                  preview: (CoreMode) -> Unit, controls: HomeControl, keys: () -> Unit, close: () -> Unit) {
     var dialog by rememberSaveable { mutableStateOf("") }
     var message by rememberSaveable { mutableStateOf("") }
     Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()
@@ -69,12 +69,13 @@ fun SettingsPanel(default: Boolean, motion: Boolean, setMotion: (Boolean) -> Uni
         }
         Action("Preview core states") { dialog = "preview" }
         Section("About AURA")
-        Text("Project AURA · 0.1.0", color = Color.White)
-        Text("An offline Android home screen. Tap or hold the core to return to settings.", color = Muted)
+        Text("Project AURA · 0.2.0", color = Color.White)
+        Text("An offline Android home screen. Tap the core to ask a question. Hold it for settings.", color = Muted)
         Section("AI integration")
-        Text("Reserved for a future release. Listening and speaking are visual previews.", color = Muted)
+        Action("API keys", click = keys)
+        Text("OpenRouter answers questions. Sarvam reads replies aloud.", color = Muted)
         Section("Permissions")
-        Text("No runtime permissions required. Microphone, network and accessibility services are inactive.", color = Muted)
+        Text("The home screen works offline. Questions and spoken replies use the internet. Speak opens your phone’s speech recognizer.", color = Muted)
         Spacer(Modifier.height(28.dp))
     }
     if (dialog == "preview") AlertDialog(onDismissRequest = { dialog = "" }, title = { Text("Preview a state") },

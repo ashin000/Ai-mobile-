@@ -40,7 +40,7 @@ class HomeWorkflowTest {
         val label = pm.getApplicationLabel(pm.getApplicationInfo(stock.packageName, 0)).toString()
         try {
             shell("am start -W -n dev.aura/.launcher.HomeActivity")
-            requireNotNull(device.wait(Until.findObject(By.descStartsWith("AURA core")), 15000)).click()
+            requireNotNull(device.wait(Until.findObject(By.descStartsWith("AURA core")), 15000)).longClick()
             tap("Set AURA as default")
             tap("Project AURA")
             val confirm = requireNotNull(device.wait(Until.findObject(By.text(Pattern.compile("(?i)set as default|ok|allow|always"))), 8000)) {

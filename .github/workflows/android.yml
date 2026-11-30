@@ -16,8 +16,8 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
-      - name: Build debug APK and device tests
-        run: ./gradlew assembleDebug assembleDebugAndroidTest
+      - name: Build preview APK and device tests
+        run: ./gradlew assemblePreview assembleDebugAndroidTest
       - name: Allow hardware acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -39,8 +39,8 @@ jobs:
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
-          name: Project-AURA-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: Project-AURA-preview
+          path: app/build/outputs/apk/preview/app-preview.apk
           if-no-files-found: error
   publish:
     needs: android
@@ -51,7 +51,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: Project-AURA-debug
+          name: Project-AURA-preview
           path: apk
       - name: Publish tested preview APK
         env:
@@ -60,5 +60,5 @@ jobs:
           REVISION: ${{ github.sha }}
           RUN: ${{ github.run_number }}
         run: |
-          mv apk/app-debug.apk Project-AURA-debug.apk
-          gh release create "preview-$RUN" Project-AURA-debug.apk --target "$REVISION" --prerelease --title "Project AURA · Preview $RUN" --notes "Installable debug APK. See the repository README for installation and launcher recovery."
+          mv apk/app-preview.apk Project-AURA-preview.apk
+          gh release create "preview-$RUN" Project-AURA-preview.apk --target "$REVISION" --prerelease --title "Project AURA · Preview $RUN" --notes "Installable preview APK. See the repository README for installation and launcher recovery."

@@ -19,11 +19,11 @@ import dev.aura.state.CoreMode
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun Home(mode: CoreMode, animate: Boolean, settings: () -> Unit) {
+fun Home(mode: CoreMode, animate: Boolean, ask: () -> Unit, settings: () -> Unit) {
     Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
         AuraCore(mode, animate, Modifier.clip(CircleShape).combinedClickable(
-            role = Role.Button, onClickLabel = "Open settings", onLongClickLabel = "Open settings",
-            onLongClick = settings, onClick = settings
+            role = Role.Button, onClickLabel = "Ask AURA", onLongClickLabel = "Open settings",
+            onLongClick = settings, onClick = ask
         ).semantics { contentDescription = "AURA core, " + mode.name })
     }
 }

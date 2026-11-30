@@ -1,20 +1,26 @@
 # Project AURA
 
-An offline, native Android home screen built with Kotlin and Jetpack Compose. A single animated core sits at the center of a black screen. Tap or long-press it for settings. Android 8.0 or later is required.
+An offline, native Android home screen built with Kotlin and Jetpack Compose. A single animated core sits at the center of a black screen. Tap the core to ask AURA a question. Long-press for launcher settings. Android 8.0 or later is required.
 
 ## Install
 
-Download **Project-AURA-debug.apk** from the newest preview under **Releases**. To download the same build through Actions, open the **Actions** tab, select a successful **Build and test AURA** run, and download **Project-AURA-debug** from Artifacts. Extract the ZIP and open the APK on your Android phone. If prompted, allow installation from the app you used to open it. Alternatively, enable USB debugging and run `adb install -r app-debug.apk`. Each hosted run uses a debug signing key. For repeated upgrades, build locally with the same debug key.
+Download **Project-AURA-preview.apk** from the newest preview under **Releases**. To download the same build through Actions, open the **Actions** tab, select a successful **Build and test AURA** run, and download **Project-AURA-preview** from Artifacts. Extract the ZIP and open the APK on your Android phone. If prompted, allow installation from the app you used to open it. Alternatively, enable USB debugging and run `adb install -r Project-AURA-preview.apk`. The published preview disables debugging. Each hosted run uses a new signing key. If Android rejects an update, switch back to your usual Home app and uninstall the previous AURA preview before installing. This clears AURA settings and saved keys. For repeated upgrades, build locally with the same debug key.
 
 For Android Studio, open this repository, install SDK Platform 35 and Build Tools 34.0.0, choose JDK 17 and run the app module. From a terminal run `./gradlew assembleDebug` (Windows: `gradlew.bat assembleDebug`). The APK is under `app/build/outputs/apk/debug/`. The first build requires internet access.
 
+## Ask a question
+
+Tap the core → **API keys**. Enter each personal key on your own phone and press its Save button. OpenRouter provides answers through its free-model router. Sarvam reads replies using the Shubh voice. Save only OpenRouter for text replies. You can replace or remove either key here.
+
+Choose **தமிழ்** or **English**. Tap **Speak** and ask your question, or type it and tap **Ask**. Your recognizer may use its provider’s servers. OpenRouter receives the question and Sarvam receives the reply text when configured. The phone stores encrypted keys using Android Keystore. Source code, CI and downloadable APKs require no provider credentials.
+
 ## Choose AURA as Home
 
-Open Project AURA from your existing launcher. Tap or hold the core and choose **Set AURA as default**. Confirm Android's Home role prompt, or select Project AURA in Home app settings. Press Home. You can explore AURA before changing your default.
+Open Project AURA from your existing launcher. Hold the core and choose **Set AURA as default**. Confirm Android's Home role prompt, or select Project AURA in Home app settings. Press Home. You can explore AURA before changing your default.
 
 ## Return to your original launcher
 
-1. Hold or tap the core and choose **Disable AURA Launcher**.
+1. Hold the core and choose **Disable AURA Launcher**.
 2. Select **Choose home app**. On the system screen, select your original launcher (for example, **One UI Home** on Samsung).
 3. Press Home to verify your choice. AURA stays installed for later use.
 
@@ -24,10 +30,10 @@ You can also swipe down from the top to reveal system controls, open Android Set
 
 ## Core and permissions
 
-Settings includes a motion switch and previews for idle, listening, processing, speaking and error. The animation stops when the activity is paused. The initial release contains no AI client, microphone, network permission, background service or app drawer. The abstract accessibility service is reserved for a future opt-in assistive feature and has no manifest registration.
+Settings includes a motion switch and previews for idle, listening, processing, speaking and error. The animation stops when the activity is paused. The launcher needs no runtime permissions. Online questions use HTTPS. Voice capture runs only when you choose Speak and is handled by your installed Android speech recognizer. The abstract accessibility service is reserved for a future opt-in assistive feature and has no manifest registration.
 
 ## Project and tests
 
 The app module separates launcher intents and lifecycle, Compose UI, animation, settings, navigation and ViewModel state. Animation preference survives relaunch. Home status is checked on resume. Unsupported settings activities fall back to default-app settings, then general settings and finally visible manual instructions.
 
-Run `./gradlew connectedDebugAndroidTest` on a disposable English AOSP emulator with its stock launcher selected. The device test selects AURA through the Android Home role prompt, long-presses the core, cancels Disable, confirms Disable, chooses the stock launcher through Android Settings, and verifies Home returns there. It restores the original component in a finally block. CI runs this test before publishing the debug APK. OEM settings screens vary, so repeat the three-step recovery flow on your target device.
+Run `./gradlew connectedDebugAndroidTest` on a disposable English AOSP emulator with its stock launcher selected. The device test selects AURA through the Android Home role prompt, long-presses the core, cancels Disable, confirms Disable, chooses the stock launcher through Android Settings, and verifies Home returns there. It restores the original component in a finally block. CI runs this test before publishing the preview APK. OEM settings screens vary, so repeat the three-step recovery flow on your target device.
