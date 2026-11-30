@@ -69,7 +69,7 @@ fun SettingsPanel(default: Boolean, motion: Boolean, setMotion: (Boolean) -> Uni
         }
         Action("Preview core states") { dialog = "preview" }
         Section("About AURA")
-        Text("Project AURA · 0.2.0", color = Color.White)
+        Text("Project AURA · 0.2.1", color = Color.White)
         Text("An offline Android home screen. Tap the core to ask a question. Hold it for settings.", color = Muted)
         Section("AI integration")
         Action("API keys", click = keys)

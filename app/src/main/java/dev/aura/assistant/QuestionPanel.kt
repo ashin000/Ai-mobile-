@@ -1,5 +1,6 @@
 package dev.aura.assistant
 
+import android.content.Context
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -15,6 +16,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -56,10 +59,14 @@ private suspend fun play(bytes: ByteArray) {
 fun QuestionPanel(keys: DeviceKeys, motion: Boolean, configure: () -> Unit, close: () -> Unit) {
     val service = remember { AnswerService() }
     val scope = rememberCoroutineScope()
-    var tamil by rememberSaveable { mutableStateOf(true) }
+    val prefs = LocalContext.current.getSharedPreferences("appearance", Context.MODE_PRIVATE)
+    var language by remember { mutableStateOf(ReplyLanguage.entries.firstOrNull {
+        it.name == prefs.getString("reply_language", null)
+    } ?: ReplyLanguage.Tamil) }
     var question by rememberSaveable { mutableStateOf("") }
     var answer by rememberSaveable { mutableStateOf("") }
-    var answerTamil by rememberSaveable { mutableStateOf(true) }
+    var speechText by rememberSaveable { mutableStateOf("") }
+    var answerLanguage by rememberSaveable { mutableStateOf(language) }
     var message by remember { mutableStateOf("") }
     var mode by remember { mutableStateOf(CoreMode.Idle) }
     var job by remember { mutableStateOf<Job?>(null) }
@@ -85,21 +92,23 @@ fun QuestionPanel(keys: DeviceKeys, motion: Boolean, configure: () -> Unit, clos
         if (text.isBlank()) return
         stop()
         message = ""
-        if (!replay) { question = text.take(1500); answer = ""; answerTamil = tamil }
+        if (!replay) { question = text.take(1500); answer = ""; speechText = ""; answerLanguage = language }
         job = scope.launch {
             try {
                 if (!replay) {
                     mode = CoreMode.Processing
-                    answer = withContext(Dispatchers.IO) {
+                    val reply = withContext(Dispatchers.IO) {
                         val key = keys.read(Provider.Router) ?: throw ProviderError("Add your OpenRouter key first.")
-                        service.answer(key, text.take(1500), answerTamil)
+                        service.answer(key, text.take(1500), answerLanguage)
                     }
+                    answer = reply.display
+                    speechText = reply.speech
                 }
                 if (speech) {
                     mode = CoreMode.Speaking
                     val audio = withContext(Dispatchers.IO) {
                         val key = keys.read(Provider.Speech) ?: throw ProviderError("Add your Sarvam key for speech.")
-                        service.speak(key, answer, answerTamil)
+                        service.speak(key, speechText, answerLanguage)
                     }
                     play(audio)
                 }
@@ -129,9 +138,13 @@ fun QuestionPanel(keys: DeviceKeys, motion: Boolean, configure: () -> Unit, clos
         }
         Text("Ask AURA", style = MaterialTheme.typography.headlineLarge)
         AuraCore(mode, motion && mode != CoreMode.Idle, Modifier.size(84.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(tamil, enabled = !busy, onClick = { tamil = true }, label = { Text("தமிழ்") })
-            FilterChip(!tamil, enabled = !busy, onClick = { tamil = false }, label = { Text("English") })
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ReplyLanguage.entries.forEach { option ->
+                FilterChip(language == option, enabled = !busy, onClick = {
+                    language = option
+                    prefs.edit().putString("reply_language", option.name).apply()
+                }, label = { Text(option.label) })
+            }
         }
         if (!router) Text("Open API keys and save your OpenRouter key to ask a question.")
         if (!speech) Text("Add a Sarvam key for spoken replies.")
@@ -143,7 +156,7 @@ fun QuestionPanel(keys: DeviceKeys, motion: Boolean, configure: () -> Unit, clos
                     mode = CoreMode.Listening
                     listen.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                         .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                        .putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (tamil) "ta-IN" else "en-IN"))
+                        .putExtra(RecognizerIntent.EXTRA_LANGUAGE, language.locale))
                 } catch (_: ActivityNotFoundException) {
                     mode = CoreMode.Error; message = "This phone has no speech input app. Type your question."
                 } catch (_: SecurityException) {

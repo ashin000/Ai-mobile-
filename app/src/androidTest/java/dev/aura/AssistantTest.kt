@@ -28,9 +28,32 @@ class AssistantTest {
                 }
             }
         }
-        val reply = service.answer("test-router", text, true)
-        assertEquals(text, reply)
-        assertEquals("RIFF", String(service.speak("test-speech", reply, true)))
+        val reply = service.answer("test-router", text, ReplyLanguage.Tamil)
+        assertEquals(text, reply.display)
+        assertEquals("RIFF", String(service.speak("test-speech", reply.speech, ReplyLanguage.Tamil)))
+    }
+
+    @Test fun tanglishUsesLatinDisplayAndTamilPronunciation() {
+        val display = "Phone-a restart pannunga."
+        val spoken = "Phone-ஐ ரீஸ்டார்ட் பண்ணுங்க."
+        val service = AnswerService { provider, _, body ->
+            when (provider) {
+                Provider.Router -> {
+                    assertTrue(body.getJSONArray("messages").getJSONObject(0).getString("content").contains("Tanglish"))
+                    val pair = JSONObject().put("display", display).put("speech", spoken)
+                    val message = JSONObject().put("content", "```json\n$pair\n```")
+                    JSONObject().put("choices", org.json.JSONArray().put(JSONObject().put("message", message)))
+                }
+                Provider.Speech -> {
+                    assertEquals(spoken, body.getString("text"))
+                    assertEquals("ta-IN", body.getString("language_code"))
+                    JSONObject("""{"audios":["UklGRg=="]}""")
+                }
+            }
+        }
+        val result = service.answer("test-router", "Phone slow-aa irukku", ReplyLanguage.Tanglish)
+        assertEquals(display, result.display)
+        assertEquals("RIFF", String(service.speak("test-speech", result.speech, ReplyLanguage.Tanglish)))
     }
 
     @Test fun deviceKeysCanBeSavedReplacedAndRemoved() {

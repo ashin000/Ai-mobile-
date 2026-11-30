@@ -12,7 +12,7 @@ For Android Studio, open this repository, install SDK Platform 35 and Build Tool
 
 Tap the core → **API keys**. Enter each personal key on your own phone and press its Save button. OpenRouter provides answers through its free-model router. Sarvam reads replies using the Shubh voice. Save only OpenRouter for text replies. You can replace or remove either key here.
 
-Choose **தமிழ்** or **English**. Tap **Speak** and ask your question, or type it and tap **Ask**. Your recognizer may use its provider’s servers. OpenRouter receives the question and Sarvam receives the reply text when configured. The phone stores encrypted keys using Android Keystore. Source code, CI and downloadable APKs require no provider credentials.
+Choose **தமிழ்**, **Tanglish**, or **English**. Tanglish shows conversational Tamil in Latin letters and keeps familiar English words. For playback, AURA asks for the same wording with Tamil words in Tamil script and sends it to the Tamil voice. Your selection is remembered. Tap **Speak** and ask your question, or type it and tap **Ask**. Your recognizer may use its provider’s servers. OpenRouter receives the question and Sarvam receives the reply text when configured. The phone stores encrypted keys using Android Keystore. Source code, CI and downloadable APKs require no provider credentials.
 
 ## Choose AURA as Home
 
