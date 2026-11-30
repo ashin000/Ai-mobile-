@@ -16,6 +16,8 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
+      - name: Prepare offline voice runtime
+        run: python3 scripts/prepare_voice.py
       - name: Build preview APK and device tests
         run: ./gradlew assemblePreview assembleDebugAndroidTest
       - name: Allow hardware acceleration

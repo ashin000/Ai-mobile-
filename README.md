@@ -6,13 +6,13 @@ An offline, native Android home screen built with Kotlin and Jetpack Compose. A 
 
 Download **Project-AURA-preview.apk** from the newest preview under **Releases**. To download the same build through Actions, open the **Actions** tab, select a successful **Build and test AURA** run, and download **Project-AURA-preview** from Artifacts. Extract the ZIP and open the APK on your Android phone. If prompted, allow installation from the app you used to open it. Alternatively, enable USB debugging and run `adb install -r Project-AURA-preview.apk`. The published preview disables debugging. Each hosted run uses a new signing key. If Android rejects an update, switch back to your usual Home app and uninstall the previous AURA preview before installing. This clears AURA settings and saved keys. For repeated upgrades, build locally with the same debug key.
 
-For Android Studio, open this repository, install SDK Platform 35 and Build Tools 34.0.0, choose JDK 17 and run the app module. From a terminal run `./gradlew assembleDebug` (Windows: `gradlew.bat assembleDebug`). The APK is under `app/build/outputs/apk/debug/`. The first build requires internet access.
+Before Android Studio sync or a command-line build, run `python3 scripts/prepare_voice.py` (Python 3.12+). This downloads and verifies the pinned whisper.cpp source and multilingual tiny model. Install NDK 27.2.12479018 and CMake 3.22.1. For Android Studio, open this repository, install SDK Platform 35 and Build Tools 34.0.0, choose JDK 17 and run the app module. From a terminal run `./gradlew assembleDebug` (Windows: `gradlew.bat assembleDebug`). The APK is under `app/build/outputs/apk/debug/`. The first build requires internet access.
 
 ## Ask a question
 
 Tap the core → **API keys**. Enter each personal key on your own phone and press its Save button. OpenRouter provides answers through its free-model router. Sarvam reads replies using the Shubh voice. Save only OpenRouter for text replies. You can replace or remove either key here.
 
-Choose **தமிழ்**, **Tanglish**, or **English**. Tanglish shows conversational Tamil in Latin letters and keeps familiar English words. For playback, AURA asks for the same wording with Tamil words in Tamil script and sends it to the Tamil voice. Your selection is remembered. Tap **Speak** and ask your question, or type it and tap **Ask**. Your recognizer may use its provider’s servers. OpenRouter receives the question and Sarvam receives the reply text when configured. The phone stores encrypted keys using Android Keystore. Source code, CI and downloadable APKs require no provider credentials.
+Choose **தமிழ்**, **Tanglish**, or **English**. Tanglish shows conversational Tamil in Latin letters and keeps familiar English words. For playback, AURA asks for the same wording with Tamil words in Tamil script and sends it to the Tamil voice. Your selection is remembered. Tap **Speak** and ask your question, or type it and tap **Ask**. Voice input runs through bundled multilingual whisper.cpp on this device. OpenRouter receives the question and Sarvam receives the reply text when configured. The phone stores encrypted keys using Android Keystore. Source code, CI and downloadable APKs require no provider credentials.
 
 ## Choose AURA as Home
 
@@ -30,7 +30,15 @@ You can also swipe down from the top to reveal system controls, open Android Set
 
 ## Core and permissions
 
-Settings includes a motion switch and previews for idle, listening, processing, speaking and error. The animation stops when the activity is paused. The launcher needs no runtime permissions. Online questions use HTTPS. Voice capture runs only when you choose Speak and is handled by your installed Android speech recognizer. The abstract accessibility service is reserved for a future opt-in assistive feature and has no manifest registration.
+Long-press the ring to change its color, size and speed. Appearance is saved locally.
+
+## Hands-free commands
+
+On an unlocked phone, open Settings inside AURA, enable **AURA voice actions** in Android Accessibility, return and tap **Start hands-free**. Grant microphone access. Contacts access is used for named messages. Install a local English Android TTS voice for readback. The session shows a microphone notification with a Stop action. You can also stop it from AURA settings. Restart it from the app after a reboot. Listening uses battery.
+
+Say **Hey AURA, open Camera**, **Hey AURA, start a 5 minute timer**, or **Hey AURA, send Good morning to Arun on WhatsApp**. The small offline model translates speech to English for commands and can mishear names or change wording. Listen to the readback. For messages say **confirm** or **cancel**. AURA requires a single matching phone number, an unlocked device, and an exact match for the visible WhatsApp chat name and draft before pressing Send. WhatsApp UI changes may prevent sending. A successful button press does not prove delivery. Delivery requires connectivity. AURA does not support arbitrary tasks in every app.
+
+The separate Ask screen still uses OpenRouter and Sarvam for general questions and responses.
 
 ## Project and tests
 

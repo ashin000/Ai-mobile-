@@ -10,10 +10,13 @@ android {
         applicationId = "dev.aura"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.2.1"
+        versionCode = 4
+        versionName = "0.3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+    ndkVersion = "27.2.12479018"
+    externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.22.1" } }
+    sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("voice/assets"))
     buildTypes {
         create("preview") {
             initWith(getByName("release"))

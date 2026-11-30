@@ -41,7 +41,7 @@ class HomeActivity : ComponentActivity() {
                 if (home) bars.hide(WindowInsetsCompat.Type.systemBars())
                 else bars.show(WindowInsetsCompat.Type.systemBars())
             }
-            AuraTheme {
+            CompositionLocalProvider(dev.aura.animation.LocalRing provides model.ring) { AuraTheme {
                 var keyReturn by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(Screen.Question) }
                 val back = { model.navigate(if (model.screen == Screen.Keys) keyReturn else Screen.Home) }
                 val openKeys = { keyReturn = model.screen; model.navigate(Screen.Keys) }
@@ -53,10 +53,10 @@ class HomeActivity : ComponentActivity() {
                         Screen.Question -> QuestionPanel(keys, model.motion, openKeys, back)
                         Screen.Keys -> KeyPanel(keys, back)
                         Screen.Settings -> SettingsPanel(defaultHome, model.motion, model::setAnimations,
-                            model::previewMode, controls, openKeys, back)
+                            model::updateRing, model::previewMode, controls, openKeys, back)
                     }
                 }
-            }
+            } }
         }
     }
 

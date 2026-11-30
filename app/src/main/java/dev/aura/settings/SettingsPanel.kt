@@ -43,7 +43,7 @@ private fun Action(title: String, color: Color = Color.White, click: () -> Unit)
 
 @Composable
 fun SettingsPanel(default: Boolean, motion: Boolean, setMotion: (Boolean) -> Unit,
-                  preview: (CoreMode) -> Unit, controls: HomeControl, keys: () -> Unit, close: () -> Unit) {
+                  ringChange: (dev.aura.animation.Ring) -> Unit, preview: (CoreMode) -> Unit, controls: HomeControl, keys: () -> Unit, close: () -> Unit) {
     var dialog by rememberSaveable { mutableStateOf("") }
     var message by rememberSaveable { mutableStateOf("") }
     Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()
@@ -61,7 +61,20 @@ fun SettingsPanel(default: Boolean, motion: Boolean, setMotion: (Boolean) -> Uni
         if (message.isNotEmpty()) Text(message, Modifier.padding(top = 8.dp).semantics {
             liveRegion = LiveRegionMode.Polite
         }, color = Ice)
+        Section("Hands-free assistant")
+        dev.aura.voice.HandsFreeControls()
         Section("Animation")
+        val ring = dev.aura.animation.LocalRing.current
+        dev.aura.animation.AuraCore(CoreMode.Idle, motion)
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            dev.aura.animation.RingColor.entries.forEach { color ->
+                FilterChip(ring.color == color, { ringChange(ring.copy(color = color)) }, { Text(color.name) })
+            }
+        }
+        Text("Ring size")
+        Slider(ring.scale, { ringChange(ring.copy(scale = it)) }, valueRange = .65f..1.2f)
+        Text("Rotation speed")
+        Slider(ring.speed, { ringChange(ring.copy(speed = it)) }, valueRange = .5f..2f)
         Row(Modifier.fillMaxWidth().toggleable(value = motion, role = Role.Switch, onValueChange = setMotion)
             .heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Animate core", Modifier.weight(1f), color = Color.White)
@@ -69,13 +82,13 @@ fun SettingsPanel(default: Boolean, motion: Boolean, setMotion: (Boolean) -> Uni
         }
         Action("Preview core states") { dialog = "preview" }
         Section("About AURA")
-        Text("Project AURA · 0.2.1", color = Color.White)
+        Text("Project AURA · 0.3.0", color = Color.White)
         Text("An offline Android home screen. Tap the core to ask a question. Hold it for settings.", color = Muted)
         Section("AI integration")
         Action("API keys", click = keys)
         Text("OpenRouter answers questions. Sarvam reads replies aloud.", color = Muted)
         Section("Permissions")
-        Text("The home screen works offline. Questions and spoken replies use the internet. Speak opens your phone’s speech recognizer.", color = Muted)
+        Text("The home screen works offline. Questions and spoken replies use the internet. Speech recognition and hands-free commands run on this device.", color = Muted)
         Spacer(Modifier.height(28.dp))
     }
     if (dialog == "preview") AlertDialog(onDismissRequest = { dialog = "" }, title = { Text("Preview a state") },

@@ -72,7 +72,7 @@ fun QuestionPanel(keys: DeviceKeys, motion: Boolean, configure: () -> Unit, clos
     var job by remember { mutableStateOf<Job?>(null) }
     val router = keys.has(Provider.Router)
     val speech = keys.has(Provider.Speech)
-    val busy = mode == CoreMode.Processing || mode == CoreMode.Speaking
+    val busy = mode in listOf(CoreMode.Processing, CoreMode.Speaking, CoreMode.Listening)
     fun stop() {
         job?.cancel()
         mode = CoreMode.Idle
@@ -124,11 +124,24 @@ fun QuestionPanel(keys: DeviceKeys, motion: Boolean, configure: () -> Unit, clos
         }
     }
 
-    val listen = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        mode = CoreMode.Idle
-        val heard = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
-        if (result.resultCode == Activity.RESULT_OK && !heard.isNullOrBlank()) submit(heard)
-        else message = "No speech received. Try again or type your question."
+    val context = LocalContext.current
+    val handsFree by dev.aura.voice.HandsFreeService.running.collectAsState()
+    fun capture() {
+        job = scope.launch {
+            mode = CoreMode.Listening
+            try {
+                val words = withContext(Dispatchers.IO) {
+                    dev.aura.voice.OfflineEar(context.applicationContext).use { it.listen(false) }
+                }
+                mode = CoreMode.Idle
+                if (words.isBlank()) message = "No speech heard. Try again." else submit(words)
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { mode = CoreMode.Error; message = "Offline microphone unavailable. Type your question." }
+            catch (_: LinkageError) { mode = CoreMode.Error; message = "Voice engine unavailable on this device." }
+        }
+    }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) capture() else message = "Allow the microphone or type your question."
     }
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()
         .verticalScroll(rememberScrollState()).padding(20.dp)) {
@@ -151,22 +164,13 @@ fun QuestionPanel(keys: DeviceKeys, motion: Boolean, configure: () -> Unit, clos
         OutlinedTextField(question, { question = it.take(1500) }, modifier = Modifier.fillMaxWidth(),
             enabled = !busy, label = { Text("Your question") }, maxLines = 4)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(enabled = router && !busy, onClick = {
-                try {
-                    mode = CoreMode.Listening
-                    listen.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                        .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                        .putExtra(RecognizerIntent.EXTRA_LANGUAGE, language.locale))
-                } catch (_: ActivityNotFoundException) {
-                    mode = CoreMode.Error; message = "This phone has no speech input app. Type your question."
-                } catch (_: SecurityException) {
-                    mode = CoreMode.Error; message = "Voice input is blocked. Type your question."
-                }
+            Button(enabled = router && !busy && !handsFree, onClick = {
+                permission.launch(android.Manifest.permission.RECORD_AUDIO)
             }) { Text("Speak") }
             if (busy) TextButton(onClick = { stop(); message = "Stopped." }) { Text("Stop") }
             else TextButton(enabled = router && question.isNotBlank(), onClick = { submit(question) }) { Text("Ask") }
         }
-        if (busy) Text(if (mode == CoreMode.Processing) "Waiting for OpenRouter…" else "Sarvam voice…")
+        if (busy) Text(when (mode) { CoreMode.Listening -> "Listening locally…"; CoreMode.Processing -> "Waiting for OpenRouter…"; else -> "Sarvam voice…" })
         if (message.isNotBlank()) Text(message)
         if (answer.isNotBlank()) {
             Text(answer, Modifier.padding(vertical = 12.dp))

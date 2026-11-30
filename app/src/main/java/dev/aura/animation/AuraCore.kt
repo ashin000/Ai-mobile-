@@ -23,8 +23,13 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
+enum class RingColor(val tint: Color) { Ice(Color(0xFF84DFEE)), Violet(Color(0xFFBF94FF)), Amber(Color(0xFFFFCB80)) }
+data class Ring(val color: RingColor = RingColor.Ice, val scale: Float = 1f, val speed: Float = 1f)
+val LocalRing = androidx.compose.runtime.staticCompositionLocalOf { Ring() }
+
 @Composable
 fun AuraCore(mode: CoreMode, animate: Boolean, modifier: Modifier = Modifier) {
+    val ring = LocalRing.current
     val cycle: State<Float>? = if (animate) {
         val duration = when (mode) {
             CoreMode.Processing -> 2500
@@ -33,10 +38,10 @@ fun AuraCore(mode: CoreMode, animate: Boolean, modifier: Modifier = Modifier) {
             else -> 9600
         }
         rememberInfiniteTransition(label = "core").animateFloat(
-            0f, 1f, infiniteRepeatable(tween(duration, easing = LinearEasing)), label = "orbit"
+            0f, 1f, infiniteRepeatable(tween((duration / ring.speed).toInt(), easing = LinearEasing)), label = "orbit"
         )
     } else null
-    val tint = if (mode == CoreMode.Error) Color(0xFFFF987C) else Color(0xFF84DFEE)
+    val tint = if (mode == CoreMode.Error) Color(0xFFFF987C) else ring.color.tint
     Canvas(modifier.size(144.dp)) {
         val t = cycle?.value ?: 0f
         val angle = 2 * PI * t
@@ -46,7 +51,7 @@ fun AuraCore(mode: CoreMode, animate: Boolean, modifier: Modifier = Modifier) {
             else -> .024f
         }
         val breath = sin(angle * if (mode == CoreMode.Speaking) 4 else 2).toFloat()
-        val r = size.minDimension * .29f * (1 + amplitude * breath)
+        val r = size.minDimension * ring.scale * .29f * (1 + amplitude * breath)
         drawCircle(Brush.radialGradient(listOf(tint.copy(.14f), tint.copy(.06f), Color.Transparent), center, r * 1.7f), r * 1.7f)
         drawCircle(tint.copy(.22f), r * 1.11f, style = Stroke(.65.dp.toPx()))
         drawCircle(tint.copy(.65f), r, style = Stroke(.8.dp.toPx()))
