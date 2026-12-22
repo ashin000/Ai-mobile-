@@ -24,7 +24,7 @@ fun KeyPanel(keys: DeviceKeys, back: () -> Unit) {
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(20.dp)) {
         TextButton(onClick = back) { Text("‹  Back") }
         Text("API keys", style = MaterialTheme.typography.headlineLarge)
-        Text("Stored encrypted on this phone. OpenRouter receives your question. Sarvam receives the reply for speech and may charge your account.")
+        Text("Stored encrypted on this phone. OpenRouter receives your question. Read aloud uses installed offline voices.")
         var code by remember { mutableStateOf("") }
         var paired by remember { mutableStateOf(keys.hasPairing()) }
         var failed by remember { mutableStateOf(false) }
@@ -44,7 +44,11 @@ fun KeyPanel(keys: DeviceKeys, back: () -> Unit) {
             }) { Text("Disconnect") }
         }
         if (failed) Text("Check the complete code and try again.")
-        Provider.entries.forEach { provider ->
+        var legacy by remember { mutableStateOf(keys.has(Provider.Speech)) }
+        if (legacy) TextButton(onClick = { keys.remove(Provider.Speech); legacy = false }) {
+            Text("Remove unused Sarvam key")
+        }
+        listOf(Provider.Router).forEach { provider ->
             var value by remember { mutableStateOf("") }
             var saved by remember { mutableStateOf(keys.has(provider)) }
             var error by remember { mutableStateOf(false) }

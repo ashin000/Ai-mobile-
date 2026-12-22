@@ -1,2 +1,4 @@
 cryptography>=43,<51
 mcp==1.29.0
+Pillow>=11.3,<14
+PyAutoGUI==0.9.54; sys_platform == "win32"

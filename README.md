@@ -2,6 +2,39 @@
 
 An offline, native Android home screen built with Kotlin and Jetpack Compose. A single animated core sits at the center of a black screen. Tap the core to reveal your five-app orbit. Tap the center again to ask a question. Long-press for launcher settings. Android 8.0 or later is required.
 
+## Windows quick start
+
+Install Python 3.12 with Tcl/Tk, then double-click **Start-AURA.cmd**. It creates a virtual environment and downloads dependencies on first use. Press Enter for desktop-only use or enter the PC's Wi-Fi IPv4 address for phone pairing. Keep the console private. The floating bar stays above other windows. Drag its title to move, Enter to submit, × to exit.
+
+For local chat and screen analysis install Ollama and download the models once.
+
+```powershell
+ollama pull qwen2.5:3b
+ollama pull gemma3:4b
+```
+
+Use local models only. On a 6 GB GPU, switching models may take time or use CPU and system RAM. Change AURA_MODEL and AURA_VISION before launch to select other installed text and vision models. Ordinary chat includes the most recent 20 notes. Vision requests exclude notes. The PC never automatically sends a failed local request to an online model.
+
+| Try in the overlay or Android My PC | Result |
+|---|---|
+| `screen explain this error` | One primary-screen snapshot sent to local Ollama |
+| `move 600 320`, `click 600 320`, `scroll down` | Primary display input after a two-second delay |
+| `key copy`, `key new tab` | Switch focus to the target window during the delay. Also supports select all, undo, next tab, back, find and refresh |
+| `write lab.txt Study graphs`, `files`, `read lab.txt`, `rename lab.txt daa.txt` | Create, list, read or rename simple text files inside ~/.aura/files without overwriting |
+| `search Python tuples`, `inbox`, `email is:unread` | Opens Google search or Gmail using your browser session |
+| `compose name@example.org Meeting at 4`, `whatsapp 919999999999 Hello` | Open a draft for manual review. The destination service receives the draft via URL and it may remain in browser history |
+| `remind me in 15 minutes stretch`, `reminders`, `cancel reminder 1` | Persistent PC reminders. Alerts display while the overlay is running, including overdue reminders on restart |
+| `today` | Counts of AURA requests by category, including declined attempts. No continuous app or keystroke log |
+| `memory`, `remember I study AI`, `forget 1` | Shared notes in the PC database |
+
+**Live** asks before repeatedly capturing your primary screen. It samples again eight seconds after the previous response, not a video stream. Hide sensitive data first. **Stop live** stops new samples. A pending model request may finish. Screen, file, web, planner and input commands require PC approval within 35 seconds each. No raw shell or arbitrary keyboard sequences. Verify the target before approving. Commands, drafts and file contents can be visible on screen. Notes, reminders and daily counters are local plaintext in ~/.aura/memory.db.
+
+On Android, enable hands-free and say **Hey AURA, computer, open calculator**, then confirm. The PC prefix uses English readback. Phone responses may be audible to others. The laptop relies on the phone for wake-word input. Shared state requires a running, paired PC on the same network.
+
+### Optional Freefall planner
+
+[Freefall](https://github.com/walidboulanouar/freefall) is an independent MIT-licensed Skydive alternative. Windows support is in preview. Install its Python CLI separately following its repository, check `freefall doctor` and confirm local-only providers before use. Set AURA_FREEFALL to the full path of freefall.exe. The command `plan find the Settings button` runs the CLI with `--dry-run`, the local Ollama vision model and local decider. It can capture your screen. Check the Freefall terminal for consent prompts. The Windows CLI path needs device verification. AURA never executes generated plans. Its own input controls work independently.
+
 ## Install
 
 Download **Project-AURA-preview.apk** from the newest preview under **Releases**. To download the same build through Actions, open the **Actions** tab, select a successful **Build and test AURA** run, and download **Project-AURA-preview** from Artifacts. Extract the ZIP and open the APK on your Android phone. If prompted, allow installation from the app you used to open it. Alternatively, enable USB debugging and run `adb install -r Project-AURA-preview.apk`. The published preview disables debugging. Each hosted run uses a new signing key. If Android rejects an update, switch back to your usual Home app and uninstall the previous AURA preview before installing. This clears AURA settings and saved keys. For repeated upgrades, build locally with the same debug key.
@@ -10,9 +43,9 @@ Before Android Studio sync or a command-line build, run `python3 scripts/prepare
 
 ## Ask a question
 
-Tap the core twice → **API keys**. Enter each personal key on your own phone and press its Save button. OpenRouter provides answers through its free-model router. Sarvam reads replies using the Shubh voice. Save only OpenRouter for text replies. You can replace or remove either key here.
+In Ask AURA choose My PC for local processing or Online for OpenRouter's free-model router with your own key. Free service capacity and model availability can vary. Use **Read aloud** for on-device playback. Install offline Tamil and English voices through Android TTS settings. No paid voice key is required. Latin-script Tanglish may sound different with an English voice.
 
-Choose **தமிழ்**, **Tanglish**, or **English**. Tanglish shows conversational Tamil in Latin letters and keeps familiar English words. For playback, AURA asks for the same wording with Tamil words in Tamil script and sends it to the Tamil voice. Your selection is remembered. Tap **Speak** and ask your question, or type it and tap **Ask**. Voice input runs through bundled multilingual whisper.cpp on this device. OpenRouter receives the question and Sarvam receives the reply text when configured. The phone stores encrypted keys using Android Keystore. Source code, CI and downloadable APKs require no provider credentials.
+Choose **தமிழ்**, **Tanglish**, or **English**. Tanglish shows conversational Tamil in Latin letters and keeps familiar English words. For playback, AURA asks for the same wording with Tamil words in Tamil script and sends it to the Tamil voice. Your selection is remembered. Tap **Speak** and ask your question, or type it and tap **Ask**. Voice input runs through bundled multilingual whisper.cpp on this device. Only online mode sends Ask questions to OpenRouter. The phone stores encrypted keys using Android Keystore. Source code, CI and downloadable APKs require no provider credentials.
 
 ## Connect AURA to Windows
 
@@ -34,7 +67,7 @@ For general questions, install [Ollama](https://ollama.com/) on the PC, start it
 Replace the example IP with your Wi-Fi adapter's private IPv4 address.
 
 ```powershell
-.\.venv\Scripts\python.exe companion\aura.py --serve 192.168.1.25
+.\.venv\Scripts\python.exe companion\aura.py --overlay 192.168.1.25
 ```
 
 1. Use a trusted private Wi-Fi network. Allow inbound TCP 8743 only from your phone on that network. Keep this terminal running and never forward the port to the internet.
@@ -42,7 +75,7 @@ Replace the example IP with your Wi-Fi adapter's private IPv4 address.
 3. In **Ask AURA**, select **My PC** and type or speak **memory**. Look for your Tanglish preference. Try **remember my lab is on Friday**, **forget 1**, **open calculator**, **open paint** or **open notepad**. Use English command words. General replies use the selected language, with quality depending on your model.
 4. Stop with Ctrl+C to revoke the code. Each restart generates a new TLS certificate and token. Restart before 30 days when the certificate expires. Disconnect in Android to erase the phone's copy.
 
-Only explicit notes persist in the companion, in plaintext under `~/.aura/memory.db`. The latest 20 accompany each local question. Anyone with the active code and network access can read, edit and delete notes and launch the three apps. Do not save secrets. Stop the service and remove that file to clear all notes. Stopping an Android request may leave an already submitted action running.
+Explicit notes, reminder entries and daily request counts persist in the companion, in plaintext under `~/.aura/memory.db`. The latest 20 notes accompany each local question. Anyone with the active code and network access can read, edit and delete notes and launch the three apps. Do not save secrets. Stop the service and remove that file to clear all notes. Stopping an Android request may leave an already submitted action running.
 
 ### Optional integrations
 
@@ -96,7 +129,7 @@ Navigation commands include **go back**, **go home**, **open recent apps**, and 
 
 With **Flexible command phrasing** enabled, AURA sends the transcript of an unrecognized command to OpenRouter to map it to one supported action. It reads back that action and waits for voice confirmation. Standard commands continue to work offline.
 
-The separate Ask screen still uses OpenRouter and Sarvam for general questions and responses.
+The Ask screen uses the selected route and offline Android speech playback.
 
 ## Project and tests
 

@@ -4,8 +4,8 @@ import android.content.Context
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.media.MediaDataSource
-import android.media.MediaPlayer
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.speech.RecognizerIntent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -28,31 +28,30 @@ import kotlinx.coroutines.*
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-private suspend fun play(bytes: ByteArray) {
-    val player = MediaPlayer()
+private suspend fun readOffline(context: Context, text: String, language: ReplyLanguage) {
+    val ready = CompletableDeferred<Int>()
+    val engine = TextToSpeech(context.applicationContext) { ready.complete(it) }
     try {
-        suspendCancellableCoroutine<Unit> { done ->
-            player.setDataSource(object : MediaDataSource() {
-                override fun getSize() = bytes.size.toLong()
-                override fun close() = Unit
-                override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int): Int {
-                    if (size == 0) return 0
-                    if (position !in 0L until bytes.size.toLong()) return -1
-                    val start = position.toInt()
-                    val length = minOf(size, bytes.size - start)
-                    bytes.copyInto(buffer, offset, start, start + length)
-                    return length
-                }
-            })
-            player.setOnPreparedListener { if (done.isActive) it.start() }
-            player.setOnCompletionListener { if (done.isActive) done.resume(Unit) }
-            player.setOnErrorListener { _, _, _ ->
-                if (done.isActive) done.resumeWithException(ProviderError("Audio playback failed. You can still read the reply."))
-                true
-            }
-            player.prepareAsync()
-        }
-    } finally { player.release() }
+        check(withTimeoutOrNull(12000) { ready.await() } == TextToSpeech.SUCCESS)
+        val locale = if (language == ReplyLanguage.English ||
+            (language == ReplyLanguage.Tanglish && text.none { it in '஀'..'௿' })) "en" else "ta"
+        val voice = engine.voices?.firstOrNull {
+            !it.isNetworkConnectionRequired && it.locale.language == locale &&
+                "notInstalled" !in it.features.orEmpty()
+        } ?: throw ProviderError("Install an offline Android voice for " + locale + " in TTS settings.")
+        check(engine.setVoice(voice) == TextToSpeech.SUCCESS)
+        val finished = CompletableDeferred<Boolean>()
+        engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(id: String?) {}
+            override fun onDone(id: String?) { finished.complete(true) }
+            override fun onError(id: String?) { finished.complete(false) }
+        })
+        check(engine.speak(text.take(3900), TextToSpeech.QUEUE_FLUSH, null, "aura") == TextToSpeech.SUCCESS)
+        check(withTimeoutOrNull(300000) { finished.await() } == true)
+    } finally {
+        engine.stop()
+        engine.shutdown()
+    }
 }
 
 @Composable
@@ -68,7 +67,7 @@ fun QuestionPanel(keys: DeviceKeys, motion: Boolean, configure: () -> Unit, clos
     var usePC by rememberSaveable { mutableStateOf(paired) }
     val pc = paired && usePC
     val ready = pc || router
-    val speech = !pc && keys.has(Provider.Speech)
+    val context = LocalContext.current
     var question by rememberSaveable(pc) { mutableStateOf("") }
     var answer by rememberSaveable(pc) { mutableStateOf("") }
     var speechText by rememberSaveable(pc) { mutableStateOf("") }
@@ -109,13 +108,9 @@ fun QuestionPanel(keys: DeviceKeys, motion: Boolean, configure: () -> Unit, clos
                     answer = reply.display
                     speechText = reply.speech
                 }
-                if (speech) {
+                if (replay) {
                     mode = CoreMode.Speaking
-                    val audio = withContext(Dispatchers.IO) {
-                        val key = keys.read(Provider.Speech) ?: throw ProviderError("Add your Sarvam key for speech.")
-                        service.speak(key, speechText, answerLanguage)
-                    }
-                    play(audio)
+                    readOffline(context, speechText, answerLanguage)
                 }
                 mode = CoreMode.Idle
             } catch (e: CancellationException) {
@@ -124,12 +119,11 @@ fun QuestionPanel(keys: DeviceKeys, motion: Boolean, configure: () -> Unit, clos
                 mode = CoreMode.Error
                 message = (e as? ProviderError)?.message ?: if (answer.isBlank())
                     "Could not get an answer. Check your connection and API keys." else
-                    "Could not play the reply. Check your connection and Sarvam key."
+                    "Could not play the reply. Check offline Android TTS voices."
             }
         }
     }
 
-    val context = LocalContext.current
     val handsFree by dev.aura.voice.HandsFreeService.running.collectAsState()
     fun capture() {
         job = scope.launch {
@@ -167,14 +161,18 @@ fun QuestionPanel(keys: DeviceKeys, motion: Boolean, configure: () -> Unit, clos
         if (paired) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(selected = !pc, enabled = !busy, onClick = { usePC = false; message = "" },
-                    label = { Text("OpenRouter") })
+                    label = { Text("Online · free router") })
                 FilterChip(selected = pc, enabled = !busy, onClick = { usePC = true; message = "" },
                     label = { Text("My PC") })
             }
         } else Text("Connect your laptop in API keys for shared memory and PC controls.")
-        if (pc) Text("Sent to your PC only · text replies. Try “remember I prefer Tamil”, “memory”, “forget 1” or “open calculator”.")
+        if (pc) Text("Local AI · Approve screen and input requests on your PC.")
         if (!pc && !router) Text("Open API keys and save your OpenRouter key to ask a question.")
-        if (!pc && !speech) Text("Add a Sarvam key for spoken replies.")
+        if (pc) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("Memory", "Today", "Reminders", "Files", "Screen").forEach { action ->
+                AssistChip(enabled = !busy, onClick = { submit(action.lowercase()) }, label = { Text(action) })
+            }
+        }
         OutlinedTextField(question, { question = it.take(1500) }, modifier = Modifier.fillMaxWidth(),
             enabled = !busy, label = { Text("Your question") }, maxLines = 4)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -184,11 +182,11 @@ fun QuestionPanel(keys: DeviceKeys, motion: Boolean, configure: () -> Unit, clos
             if (busy) TextButton(onClick = { stop(); message = "Stopped." }) { Text("Stop") }
             else TextButton(enabled = ready && question.isNotBlank(), onClick = { submit(question) }) { Text("Ask") }
         }
-        if (busy) Text(when (mode) { CoreMode.Listening -> "Listening locally…"; CoreMode.Processing -> if (pc) "Waiting for PC…" else "Waiting for OpenRouter…"; else -> "Sarvam voice…" })
+        if (busy) Text(when (mode) { CoreMode.Listening -> "Listening locally…"; CoreMode.Processing -> if (pc) "Waiting for PC…" else "Waiting for OpenRouter…"; else -> "Speaking offline…" })
         if (message.isNotBlank()) Text(message)
         if (answer.isNotBlank()) {
             Text(answer, Modifier.padding(vertical = 12.dp))
-            if (speech && !busy) TextButton(onClick = { submit(answer, replay = true) }) { Text("Read aloud") }
+            if (!busy) TextButton(onClick = { submit(answer, replay = true) }) { Text("Read aloud") }
         }
     }
 }

@@ -52,6 +52,22 @@ class HandsFreeService : Service() {
                             if (locked()) continue
                             val words = wake.groupValues[1].ifBlank { say("Listening."); ear.listen(true) }
                             try {
+                                val pc = Regex("""^(?:pc|p c|computer)[, ]+(.+)$""", RegexOption.IGNORE_CASE)
+                                    .matchEntire(words.trim())
+                                if (pc != null) {
+                                    val request = pc.groupValues[1].trim().trimEnd('.', '!')
+                                    if (locked()) continue
+                                    say("On your computer: $request. Say confirm or cancel.")
+                                    if (!ear.listen(true).trim().trimEnd('.', '!').equals("confirm", true) || locked()) {
+                                        say("Cancelled.")
+                                        continue
+                                    }
+                                    val result = dev.aura.assistant.askPC(
+                                        dev.aura.assistant.DeviceKeys(this@HandsFreeService),
+                                        request.take(1500), dev.aura.assistant.ReplyLanguage.English)
+                                    if (!locked()) say(result.display.take(240))
+                                    continue
+                                }
                                 val task = resolve(words, ear) ?: continue
                                 if (!locked()) execute(task,ear)
                             } catch (e: CancellationException) { throw e }
