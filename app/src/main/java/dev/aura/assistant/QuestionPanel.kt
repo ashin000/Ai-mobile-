@@ -63,15 +63,19 @@ fun QuestionPanel(keys: DeviceKeys, motion: Boolean, configure: () -> Unit, clos
     var language by remember { mutableStateOf(ReplyLanguage.entries.firstOrNull {
         it.name == prefs.getString("reply_language", null)
     } ?: ReplyLanguage.Tamil) }
-    var question by rememberSaveable { mutableStateOf("") }
-    var answer by rememberSaveable { mutableStateOf("") }
-    var speechText by rememberSaveable { mutableStateOf("") }
+    val router = keys.has(Provider.Router)
+    val paired = keys.hasPairing()
+    var usePC by rememberSaveable { mutableStateOf(paired) }
+    val pc = paired && usePC
+    val ready = pc || router
+    val speech = !pc && keys.has(Provider.Speech)
+    var question by rememberSaveable(pc) { mutableStateOf("") }
+    var answer by rememberSaveable(pc) { mutableStateOf("") }
+    var speechText by rememberSaveable(pc) { mutableStateOf("") }
     var answerLanguage by rememberSaveable { mutableStateOf(language) }
     var message by remember { mutableStateOf("") }
     var mode by remember { mutableStateOf(CoreMode.Idle) }
     var job by remember { mutableStateOf<Job?>(null) }
-    val router = keys.has(Provider.Router)
-    val speech = keys.has(Provider.Speech)
     val busy = mode in listOf(CoreMode.Processing, CoreMode.Speaking, CoreMode.Listening)
     fun stop() {
         job?.cancel()
@@ -98,6 +102,7 @@ fun QuestionPanel(keys: DeviceKeys, motion: Boolean, configure: () -> Unit, clos
                 if (!replay) {
                     mode = CoreMode.Processing
                     val reply = withContext(Dispatchers.IO) {
+                        if (pc) return@withContext askPC(keys, text.take(1500), answerLanguage)
                         val key = keys.read(Provider.Router) ?: throw ProviderError("Add your OpenRouter key first.")
                         service.answer(key, text.take(1500), answerLanguage)
                     }
@@ -159,18 +164,27 @@ fun QuestionPanel(keys: DeviceKeys, motion: Boolean, configure: () -> Unit, clos
                 }, label = { Text(option.label) })
             }
         }
-        if (!router) Text("Open API keys and save your OpenRouter key to ask a question.")
-        if (!speech) Text("Add a Sarvam key for spoken replies.")
+        if (paired) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = !pc, enabled = !busy, onClick = { usePC = false; message = "" },
+                    label = { Text("OpenRouter") })
+                FilterChip(selected = pc, enabled = !busy, onClick = { usePC = true; message = "" },
+                    label = { Text("My PC") })
+            }
+        } else Text("Connect your laptop in API keys for shared memory and PC controls.")
+        if (pc) Text("Sent to your PC only · text replies. Try “remember I prefer Tamil”, “memory”, “forget 1” or “open calculator”.")
+        if (!pc && !router) Text("Open API keys and save your OpenRouter key to ask a question.")
+        if (!pc && !speech) Text("Add a Sarvam key for spoken replies.")
         OutlinedTextField(question, { question = it.take(1500) }, modifier = Modifier.fillMaxWidth(),
             enabled = !busy, label = { Text("Your question") }, maxLines = 4)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(enabled = router && !busy && !handsFree, onClick = {
+            Button(enabled = ready && !busy && !handsFree, onClick = {
                 permission.launch(android.Manifest.permission.RECORD_AUDIO)
             }) { Text("Speak") }
             if (busy) TextButton(onClick = { stop(); message = "Stopped." }) { Text("Stop") }
-            else TextButton(enabled = router && question.isNotBlank(), onClick = { submit(question) }) { Text("Ask") }
+            else TextButton(enabled = ready && question.isNotBlank(), onClick = { submit(question) }) { Text("Ask") }
         }
-        if (busy) Text(when (mode) { CoreMode.Listening -> "Listening locally…"; CoreMode.Processing -> "Waiting for OpenRouter…"; else -> "Sarvam voice…" })
+        if (busy) Text(when (mode) { CoreMode.Listening -> "Listening locally…"; CoreMode.Processing -> if (pc) "Waiting for PC…" else "Waiting for OpenRouter…"; else -> "Sarvam voice…" })
         if (message.isNotBlank()) Text(message)
         if (answer.isNotBlank()) {
             Text(answer, Modifier.padding(vertical = 12.dp))

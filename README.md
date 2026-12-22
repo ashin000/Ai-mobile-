@@ -14,6 +14,56 @@ Tap the core twice → **API keys**. Enter each personal key on your own phone a
 
 Choose **தமிழ்**, **Tanglish**, or **English**. Tanglish shows conversational Tamil in Latin letters and keeps familiar English words. For playback, AURA asks for the same wording with Tamil words in Tamil script and sends it to the Tamil voice. Your selection is remembered. Tap **Speak** and ask your question, or type it and tap **Ask**. Voice input runs through bundled multilingual whisper.cpp on this device. OpenRouter receives the question and Sarvam receives the reply text when configured. The phone stores encrypted keys using Android Keystore. Source code, CI and downloadable APKs require no provider credentials.
 
+## Connect AURA to Windows
+
+AURA can use a private PC companion on your Wi-Fi. The phone and desktop CLI share the same SQLite notes and local Ollama model. Android microphone transcription stays on the phone. **My PC** sends the text to your companion and displays a text reply. It never falls back to a cloud provider. The separate hands-free service continues to handle phone commands.
+
+### First run
+
+Install Python 3.12 on Windows. Open PowerShell in the repository root.
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r companion\requirements.txt
+.\.venv\Scripts\python.exe companion\aura.py --ask "remember I prefer Tanglish"
+ipconfig
+```
+
+For general questions, install [Ollama](https://ollama.com/) on the PC, start it and run `ollama pull qwen2.5:3b`. Set `$env:AURA_MODEL` to choose another installed local model. Memory and launch commands work without Ollama.
+
+Replace the example IP with your Wi-Fi adapter's private IPv4 address.
+
+```powershell
+.\.venv\Scripts\python.exe companion\aura.py --serve 192.168.1.25
+```
+
+1. Use a trusted private Wi-Fi network. Allow inbound TCP 8743 only from your phone on that network. Keep this terminal running and never forward the port to the internet.
+2. Transfer the full private pairing line securely to your phone. In AURA tap the core twice → **API keys** → **PC pairing code** → **Save PC code**. Clear the clipboard. Saving checks the format. Your first request checks the certificate and token.
+3. In **Ask AURA**, select **My PC** and type or speak **memory**. Look for your Tanglish preference. Try **remember my lab is on Friday**, **forget 1**, **open calculator**, **open paint** or **open notepad**. Use English command words. General replies use the selected language, with quality depending on your model.
+4. Stop with Ctrl+C to revoke the code. Each restart generates a new TLS certificate and token. Restart before 30 days when the certificate expires. Disconnect in Android to erase the phone's copy.
+
+Only explicit notes persist in the companion, in plaintext under `~/.aura/memory.db`. The latest 20 accompany each local question. Anyone with the active code and network access can read, edit and delete notes and launch the three apps. Do not save secrets. Stop the service and remove that file to clear all notes. Stopping an Android request may leave an already submitted action running.
+
+### Optional integrations
+
+* [MiniSkydive](https://github.com/MiG-NJU/MiniSkydive/tree/main/plugin/skydive-computer-use) (Apache 2.0). Install its Windows MCP server separately. Before starting AURA, set `$env:AURA_SKYDIVE` to the absolute path of `skydive-agent-mcp.exe`. AURA then dispatches the three allowed apps via `computer_open` over stdio. Unset the variable to use Windows directly. The model has no access to shell commands or screen control.
+* [NovaPersonalAgent / NearSide](https://github.com/deepnovacore/NovaPersonalAgent) (GPL v3 or later). For a desktop client supporting local stdio MCP servers, configure the following with your actual checkout paths. Approve tool calls individually. This exposes explicit AURA notes to the client and potentially its model provider. It does not copy NearSide's internal memories.
+
+```json
+{
+  "mcpServers": {
+    "aura-memory": {
+      "command": "C:/Projects/Ai-mobile-/.venv/Scripts/python.exe",
+      "args": ["C:/Projects/Ai-mobile-/companion/aura.py", "--mcp"]
+    }
+  }
+}
+```
+
+Test in the client by asking it to call `recall`, then `remember` with a sample note. Ask **memory** on Android to check the result. Both integrations run as separate processes. No upstream source is bundled.
+
+Run `.\.venv\Scripts\python.exe -m unittest discover -s companion -v` with the companion stopped to test local memory, TLS, authorization, command restrictions and the MCP server.
+
 ## Choose AURA as Home
 
 Open Project AURA from your existing launcher. Hold the core and choose **Set AURA as default**. Confirm Android's Home role prompt, or select Project AURA in Home app settings. Press Home. You can explore AURA before changing your default.

@@ -1,0 +1,2 @@
+cryptography>=43,<51
+mcp==1.29.0

@@ -27,20 +27,31 @@ class DeviceKeys(context: Context) {
 
     fun has(provider: Provider) = prefs.contains(provider.name)
 
-    fun save(provider: Provider, value: String) {
+    fun save(provider: Provider, value: String) = store(provider.name, value)
+    fun read(provider: Provider): String? = retrieve(provider.name)
+
+    fun hasPairing() = prefs.contains("pc")
+    fun savePairing(code: String) {
+        require(validPairing(code))
+        store("pc", code)
+    }
+    fun readPairing(): String? = retrieve("pc")
+    fun unpair() { prefs.edit().remove("pc").apply() }
+
+    private fun store(name: String, value: String) {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, key())
-        cipher.updateAAD(provider.name.toByteArray())
+        cipher.updateAAD(name.toByteArray())
         val bytes = cipher.doFinal(value.trim().toByteArray())
-        prefs.edit().putString(provider.name, Base64.encodeToString(cipher.iv + bytes, Base64.NO_WRAP)).apply()
+        prefs.edit().putString(name, Base64.encodeToString(cipher.iv + bytes, Base64.NO_WRAP)).apply()
     }
 
-    fun read(provider: Provider): String? {
-        val encoded = prefs.getString(provider.name, null) ?: return null
+    private fun retrieve(name: String): String? {
+        val encoded = prefs.getString(name, null) ?: return null
         val bytes = Base64.decode(encoded, Base64.NO_WRAP)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, bytes, 0, 12))
-        cipher.updateAAD(provider.name.toByteArray())
+        cipher.updateAAD(name.toByteArray())
         return String(cipher.doFinal(bytes, 12, bytes.size - 12), Charsets.UTF_8)
     }
 

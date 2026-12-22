@@ -25,6 +25,25 @@ fun KeyPanel(keys: DeviceKeys, back: () -> Unit) {
         TextButton(onClick = back) { Text("‹  Back") }
         Text("API keys", style = MaterialTheme.typography.headlineLarge)
         Text("Stored encrypted on this phone. OpenRouter receives your question. Sarvam receives the reply for speech and may charge your account.")
+        var code by remember { mutableStateOf("") }
+        var paired by remember { mutableStateOf(keys.hasPairing()) }
+        var failed by remember { mutableStateOf(false) }
+        Spacer(Modifier.height(20.dp))
+        Text(if (paired) "PC companion · code saved" else "PC companion")
+        Text("Paste the private code from your laptop. Pair again each time the companion starts.")
+        OutlinedTextField(code, { code = it; failed = false }, singleLine = true,
+            modifier = Modifier.fillMaxWidth(), label = { Text("PC pairing code") },
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
+        Row {
+            TextButton(enabled = code.isNotBlank(), onClick = {
+                failed = runCatching { keys.savePairing(code); paired = true; code = "" }.isFailure
+            }) { Text("Save PC code") }
+            if (paired) TextButton(onClick = {
+                keys.unpair(); paired = false; code = ""; failed = false
+            }) { Text("Disconnect") }
+        }
+        if (failed) Text("Check the complete code and try again.")
         Provider.entries.forEach { provider ->
             var value by remember { mutableStateOf("") }
             var saved by remember { mutableStateOf(keys.has(provider)) }
