@@ -5,6 +5,8 @@ import json
 import os
 from pathlib import Path
 import sqlite3
+import socket
+from contextlib import closing
 import tempfile
 import unittest
 from unittest.mock import Mock, patch
@@ -24,13 +26,25 @@ class OfflineTests(unittest.TestCase):
         self.enterContext(patch.object(aura, "DB", Path(tmp)/"notes.db"))
         self.enterContext(patch.dict(os.environ, AURA_OFFLINE="1",
                                      AURA_FREEFALL="unused", AURA_SKYDIVE="unused"))
-        self.enterContext(patch("socket.socket.connect", side_effect=AssertionError("No network")))
+        # Windows asyncio constructs its internal socket pair on loopback.
+        connect = socket.socket.connect
+
+        def local_only(sock, address):
+            if isinstance(address, tuple) and address[0] in ("127.0.0.1", "::1"):
+                return connect(sock, address)
+            raise AssertionError("Unexpected external connection")
+
+        self.enterContext(patch.object(socket.socket, "connect", local_only))
         self.enterContext(patch("local_actions.time.sleep"))
+
+    def test_external_connections_remain_blocked(self):
+        with socket.socket() as sock, self.assertRaisesRegex(AssertionError, "external connection"):
+            sock.connect(("192.0.2.1", 443))
 
     def test_nova_ranks_old_tamil_and_english_notes(self):
         self.assertTrue(recall.available())
         aura.ask("remember கல்லூரி lab Friday")
-        with sqlite3.connect(aura.DB) as db:
+        with closing(sqlite3.connect(aura.DB)) as db, db:
             db.executemany("INSERT INTO notes(body) VALUES (?)", [(f"Test {i}",) for i in range(25)])
         self.assertNotIn("Friday", aura.ask("memory"))
         self.assertIn("Friday", aura.ask("recall கல்லூரி"))
@@ -40,7 +54,7 @@ class OfflineTests(unittest.TestCase):
 
     def test_sensitive_note_is_not_written(self):
         self.assertIn("not saved", aura.ask("remember password: example1234"))
-        with sqlite3.connect(aura.DB) as db:
+        with closing(sqlite3.connect(aura.DB)) as db, db:
             self.assertIsNone(db.execute("SELECT name FROM sqlite_master WHERE name='notes'").fetchone())
         with patch("recall.shutil.which",return_value=None):
             self.assertIn("Node.js", aura.ask("remember example"))
