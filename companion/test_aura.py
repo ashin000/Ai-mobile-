@@ -54,7 +54,7 @@ class CompanionTests(unittest.TestCase):
         asyncio.run(check())
 
     def test_tls(self):
-        proc = subprocess.Popen([sys.executable, aura.__file__, "--serve", "127.0.0.1"],
+        proc = subprocess.Popen([sys.executable, aura.__file__, "--offline", "--serve", "127.0.0.1"],
                                 env=self.env, stdout=subprocess.PIPE, text=True)
         try:
             proc.stdout.readline()
@@ -71,6 +71,15 @@ class CompanionTests(unittest.TestCase):
                 response.read()
                 conn.close()
                 self.assertEqual("blue" in aura.ask("memory"), expected == 200)
+            for text, expected in [("recall blue", "1. blue"), ("plan page down", "Preview only"),
+                                   ("inbox", "disabled in offline mode")]:
+                conn = http.client.HTTPSConnection(host, 8743, context=ctx, timeout=5)
+                conn.request("POST", "/ask", json.dumps(dict(text=text, language="English")),
+                             {"Authorization": "Bearer " + token})
+                response = conn.getresponse()
+                self.assertEqual(response.status, 200)
+                self.assertIn(expected, json.load(response)["answer"])
+                conn.close()
         finally:
             proc.terminate()
             proc.wait(timeout=5)

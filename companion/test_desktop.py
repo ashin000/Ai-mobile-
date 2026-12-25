@@ -22,7 +22,7 @@ class DesktopTests(unittest.TestCase):
         return aura.ask(text,approve=lambda _: True)
 
     def test_denied(self):
-        with patch("desktop.screen") as grab, patch("desktop.control") as control:
+        with patch("desktop.screen") as grab, patch("local_actions.WindowsExecutor.execute") as control:
             for text in ["click 1 1","key copy","screen","plan check","inbox","files","search test"]:
                 self.assertIn("Declined",aura.ask(text))
             grab.assert_not_called()
@@ -71,7 +71,7 @@ class DesktopTests(unittest.TestCase):
             self.assertEqual(json.loads(request.data)["messages"][1]["images"],["frame"])
 
     def test_freefall(self):
-        with patch.dict("os.environ", AURA_FREEFALL=str(self.db.absolute())), patch("desktop.subprocess.run") as run:
+        with patch.dict("os.environ", AURA_OFFLINE="0", AURA_FREEFALL=str(self.db.absolute())), patch("desktop.subprocess.run") as run:
             run.return_value.returncode=0
             run.return_value.stdout="demo"
             self.assertEqual(self.allow("plan show settings"),"demo")
@@ -81,11 +81,12 @@ class DesktopTests(unittest.TestCase):
             self.assertIn("local",args)
 
     def test_input(self):
-        from unittest.mock import MagicMock
-        gui=MagicMock()
-        with patch.dict("sys.modules", pyautogui=gui), patch("desktop.time.sleep"):
-            self.allow("key copy")
-            gui.hotkey.assert_called_once_with("ctrl","c")
+        from vendor.miniskydive.types import ActionResult
+        with patch("local_actions.WindowsExecutor.execute") as execute, patch("local_actions.time.sleep"):
+            execute.side_effect = lambda cmd, frame: ActionResult(command=cmd, ok=True)
+            self.assertEqual(self.allow("key copy"), "Input sent.")
+            self.assertEqual(execute.call_args.args[0].args["keys"], ["control", "c"])
             self.allow("click 23 55")
-            gui.click.assert_called_once()
+            self.assertEqual(execute.call_args.args[0].args, {"x":23,"y":55})
             self.assertEqual(self.allow("key win r"),"Unsupported input.")
+            self.assertEqual(execute.call_count, 2)

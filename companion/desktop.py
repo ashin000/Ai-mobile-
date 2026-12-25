@@ -1,6 +1,11 @@
 """Local command handlers. Never route model output back into dispatch."""
 import base64
-import io
+import json
+import urllib.request
+import local_actions
+import recall
+from vendor.freefall.capture.gate import downscale, encode_jpeg, ChangeGate
+from vendor.miniskydive.actions.windows_executor import enable_windows_dpi_awareness
 import os
 from pathlib import Path
 import re
@@ -92,13 +97,46 @@ def files(folder, command, arg):
     return "Check filename and command."
 
 
-def screen():
+def offline():
+    return os.getenv("AURA_OFFLINE") == "1"
+
+
+def status():
+    """Only inspect loopback. Never pull models or follow a redirect."""
+    flags = ["Offline mode" if offline() else "Hybrid mode"]
+    memory_ready = recall.available()
+    flags.append("Nova memory ready" if memory_ready else recall.UNAVAILABLE)
+    flags.append("Freefall + MiniSkydive parser ready" if local_actions.compile_action("page down")
+                 else "Local action parser unavailable")
+    class LocalOnly(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, *args):
+            return None
+    try:
+        client = urllib.request.build_opener(urllib.request.ProxyHandler({}), LocalOnly())
+        with client.open("http://127.0.0.1:11434/api/tags", timeout=3) as resp:
+            installed = {m["name"] for m in json.load(resp)["models"]}
+        for name, default in [("AURA_MODEL","qwen2.5:3b"), ("AURA_VISION","gemma3:4b")]:
+            model = default if offline() else os.getenv(name, default)
+            flags.append(f"{model} installed" if model in installed else f"Missing local model {model}")
+    except (OSError, KeyError, ValueError, TypeError):
+        flags.append("Ollama unavailable. Reminders and input still work.")
+    return "\n".join(flags)
+
+
+def screen(gate=None):
     from PIL import ImageGrab
-    frame = ImageGrab.grab().convert("RGB")
-    frame.thumbnail((1280, 800))
-    buf = io.BytesIO()
-    frame.save(buf, "JPEG", quality=82)
-    return base64.b64encode(buf.getvalue()).decode("ascii")
+    enable_windows_dpi_awareness()
+    frame = ImageGrab.grab()
+    if gate is not None and not gate.check(frame, time.monotonic())[0]:
+        return None
+    return base64.b64encode(encode_jpeg(downscale(frame, 1280), quality=82)).decode("ascii")
+
+
+def observe(gate, vision):
+    image = screen(gate)
+    if image is None:
+        return None
+    return vision("Summarize visible work in one sentence", "English", image)
 
 
 def plan(task):
@@ -111,28 +149,8 @@ def plan(task):
     return (result.stdout.strip()[-3000:] or "No plan returned.") if not result.returncode else "Check freefall doctor."
 
 
-KEYS = {"copy": ("ctrl","c"), "select all": ("ctrl","a"), "undo": ("ctrl","z"),
-        "new tab": ("ctrl","t"), "next tab": ("ctrl","tab"), "back": ("alt","left"),
-        "find": ("ctrl","f"), "refresh": ("f5",)}
-
-
-def control(command, arg):
-    import pyautogui as gui
-    time.sleep(2)  # switch to target window after approval
-    if command == "key" and arg in KEYS:
-        gui.hotkey(*KEYS[arg])
-    elif command == "scroll" and arg in ("up","down"):
-        gui.scroll(4 if arg == "up" else -4)
-    elif command in ("move","click") and re.fullmatch(r"\d{1,5} \d{1,5}", arg):
-        x, y = map(int, arg.split())
-        if not gui.onScreen(x,y):
-            return "Outside the primary display."
-        gui.moveTo(x, y, duration=0.35)
-        if command == "click":
-            gui.click()
-    else:
-        return "Unsupported input."
-    return "Input sent."
+def control(text, approve):
+    return local_actions.perform(text, approve)
 
 
 def dispatch(path, text, language, approve, vision):
@@ -142,7 +160,15 @@ def dispatch(path, text, language, approve, vision):
         return summary(path)
     if cmd in ("remind","reminders") or text.lower().startswith("cancel reminder "):
         return reminder(path,text)
-    if cmd not in ("files","read","write","rename","screen","plan","move","click","scroll","key",
+    if cmd in ("search","whatsapp","email","inbox","compose") and offline():
+        return "Web actions are disabled in offline mode."
+    if cmd in ("move", "click", "scroll", "key", "browser", "page", "press", "do"):
+        return control(arg if cmd == "do" else text, approve)
+    if cmd == "plan":
+        preview = local_actions.perform(arg, approve, preview=True)
+        if preview.startswith("Preview"):
+            return preview
+    if cmd not in ("files","read","write","rename","screen","plan",
                    "search","whatsapp","email","inbox","compose"):
         return None
     if not approve(text):
@@ -152,9 +178,10 @@ def dispatch(path, text, language, approve, vision):
     if cmd == "screen":
         return vision(arg or "Describe this screen briefly", language, screen())
     if cmd == "plan":
-        return plan(arg)
-    if cmd in ("move","click","scroll","key"):
-        return control(cmd,arg.lower())
+        if not offline() and os.getenv("AURA_FREEFALL"):
+            return plan(arg)
+        return vision("Explain how to do this on the shown screen. Give instructions only: " + arg,
+                      language, screen())
     quote = lambda s: urllib.parse.quote(s,safe="")
     if cmd == "search":
         url = "https://www.google.com/search?q=" + quote(arg)

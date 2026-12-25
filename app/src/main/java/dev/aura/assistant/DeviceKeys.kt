@@ -30,6 +30,9 @@ class DeviceKeys(context: Context) {
     fun save(provider: Provider, value: String) = store(provider.name, value)
     fun read(provider: Provider): String? = retrieve(provider.name)
 
+    internal fun readPhoneNotes(): String? = retrieve("phone-notes-v1")
+    internal fun savePhoneNotes(value: String) = store("phone-notes-v1", value)
+
     fun hasPairing() = prefs.contains("pc")
     fun savePairing(code: String) {
         require(validPairing(code))

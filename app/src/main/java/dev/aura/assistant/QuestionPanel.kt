@@ -1,12 +1,8 @@
 package dev.aura.assistant
 
 import android.content.Context
-import android.app.Activity
-import android.content.ActivityNotFoundException
-import android.content.Intent
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
-import android.speech.RecognizerIntent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -25,8 +21,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.aura.animation.AuraCore
 import dev.aura.state.CoreMode
 import kotlinx.coroutines.*
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 
 private suspend fun readOffline(context: Context, text: String, language: ReplyLanguage) {
     val ready = CompletableDeferred<Int>()
@@ -64,13 +58,15 @@ fun QuestionPanel(keys: DeviceKeys, motion: Boolean, configure: () -> Unit, clos
     } ?: ReplyLanguage.Tamil) }
     val router = keys.has(Provider.Router)
     val paired = keys.hasPairing()
-    var usePC by rememberSaveable { mutableStateOf(paired) }
-    val pc = paired && usePC
-    val ready = pc || router
+    // Never restore a local request into the online input after a pairing change.
+    var route by remember(paired) { mutableStateOf(if (paired) "My PC" else "Phone") }
+    val pc = route == "My PC"
+    val phone = route == "Phone"
+    val ready = pc || phone || router
     val context = LocalContext.current
-    var question by rememberSaveable(pc) { mutableStateOf("") }
-    var answer by rememberSaveable(pc) { mutableStateOf("") }
-    var speechText by rememberSaveable(pc) { mutableStateOf("") }
+    var question by remember(route) { mutableStateOf("") }
+    var answer by remember(route) { mutableStateOf("") }
+    var speechText by remember(route) { mutableStateOf("") }
     var answerLanguage by rememberSaveable { mutableStateOf(language) }
     var message by remember { mutableStateOf("") }
     var mode by remember { mutableStateOf(CoreMode.Idle) }
@@ -101,6 +97,7 @@ fun QuestionPanel(keys: DeviceKeys, motion: Boolean, configure: () -> Unit, clos
                 if (!replay) {
                     mode = CoreMode.Processing
                     val reply = withContext(Dispatchers.IO) {
+                        if (phone) return@withContext PhoneNotes.respond(keys, text.take(1500))
                         if (pc) return@withContext askPC(keys, text.take(1500), answerLanguage)
                         val key = keys.read(Provider.Router) ?: throw ProviderError("Add your OpenRouter key first.")
                         service.answer(key, text.take(1500), answerLanguage)
@@ -117,7 +114,8 @@ fun QuestionPanel(keys: DeviceKeys, motion: Boolean, configure: () -> Unit, clos
                 throw e
             } catch (e: Exception) {
                 mode = CoreMode.Error
-                message = (e as? ProviderError)?.message ?: if (answer.isBlank())
+                message = (e as? ProviderError)?.message ?: if (phone && answer.isBlank())
+                    "Could not access this phone’s encrypted notes." else if (answer.isBlank())
                     "Could not get an answer. Check your connection and API keys." else
                     "Could not play the reply. Check offline Android TTS voices."
             }
@@ -146,7 +144,7 @@ fun QuestionPanel(keys: DeviceKeys, motion: Boolean, configure: () -> Unit, clos
         .verticalScroll(rememberScrollState()).padding(20.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             TextButton(onClick = close) { Text("‹  Home") }
-            TextButton(onClick = configure) { Text("API keys") }
+            TextButton(enabled = !busy, onClick = configure) { Text("API keys") }
         }
         Text("Ask AURA", style = MaterialTheme.typography.headlineLarge)
         AuraCore(mode, motion && mode != CoreMode.Idle, Modifier.size(84.dp))
@@ -158,19 +156,24 @@ fun QuestionPanel(keys: DeviceKeys, motion: Boolean, configure: () -> Unit, clos
                 }, label = { Text(option.label) })
             }
         }
-        if (paired) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = !pc, enabled = !busy, onClick = { usePC = false; message = "" },
-                    label = { Text("Online · free router") })
-                FilterChip(selected = pc, enabled = !busy, onClick = { usePC = true; message = "" },
-                    label = { Text("My PC") })
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("Phone", "My PC", "Online").forEach { option ->
+                FilterChip(selected = route == option, enabled = !busy, onClick = {
+                    if (option == "My PC" && !paired) configure()
+                    else { route = option; message = "" }
+                }, label = { Text(if (option == "My PC" && !paired) "Pair PC" else option) })
             }
-        } else Text("Connect your laptop in API keys for shared memory and PC controls.")
-        if (pc) Text("Local AI · Approve screen and input requests on your PC.")
-        if (!pc && !router) Text("Open API keys and save your OpenRouter key to ask a question.")
-        if (pc) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf("Memory", "Today", "Reminders", "Files", "Screen").forEach { action ->
-                AssistChip(enabled = !busy, onClick = { submit(action.lowercase()) }, label = { Text(action) })
+        }
+        when {
+            phone -> Text("Offline notes · Only on this phone. Try “remember lab at 9”, “recall lab” or “forget 1”.")
+            pc -> Text("PC memory and local AI · Approve screen and input requests on your PC.")
+            !router -> Text("Add your OpenRouter key in API keys to use online chat.")
+            else -> Text("Online questions go to OpenRouter’s free router.")
+        }
+        if (pc || phone) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            val options = if (phone) listOf("Memory") else listOf("Offline status", "Memory", "Today", "Reminders", "Files", "Screen")
+            options.forEach { action ->
+                AssistChip(enabled = !busy, onClick = { submit(action.lowercase(java.util.Locale.ROOT)) }, label = { Text(action) })
             }
         }
         OutlinedTextField(question, { question = it.take(1500) }, modifier = Modifier.fillMaxWidth(),
@@ -182,7 +185,7 @@ fun QuestionPanel(keys: DeviceKeys, motion: Boolean, configure: () -> Unit, clos
             if (busy) TextButton(onClick = { stop(); message = "Stopped." }) { Text("Stop") }
             else TextButton(enabled = ready && question.isNotBlank(), onClick = { submit(question) }) { Text("Ask") }
         }
-        if (busy) Text(when (mode) { CoreMode.Listening -> "Listening locally…"; CoreMode.Processing -> if (pc) "Waiting for PC…" else "Waiting for OpenRouter…"; else -> "Speaking offline…" })
+        if (busy) Text(when (mode) { CoreMode.Listening -> "Listening locally…"; CoreMode.Processing -> if (pc) "Waiting for PC…" else if (phone) "Reading phone notes…" else "Waiting for OpenRouter…"; else -> "Speaking offline…" })
         if (message.isNotBlank()) Text(message)
         if (answer.isNotBlank()) {
             Text(answer, Modifier.padding(vertical = 12.dp))

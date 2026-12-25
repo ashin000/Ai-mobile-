@@ -8,7 +8,8 @@ from tkinter import messagebox
 import desktop
 
 
-def run(host, serve, ask, db):
+def run(host, serve, ask, db, vision):
+    desktop.enable_windows_dpi_awareness()
     root = tk.Tk()
     root.title("AURA")
     root.configure(bg="#12161d")
@@ -16,12 +17,12 @@ def run(host, serve, ask, db):
     root.attributes("-topmost", True)
     root.geometry(f"410x166+{max(0,root.winfo_screenwidth()//2-205)}+48")
     events = Queue()
-    live = False
+    live = None
     working = False
     origin = [0,0]
     bar = tk.Frame(root, bg="#12161d")
     bar.pack(fill="x", padx=10, pady=6)
-    title = tk.Label(bar, text="◉   A U R A    /    LOCAL", bg="#12161d", fg="#7ce7d5",
+    title = tk.Label(bar, text="◉   A U R A    /    " + ("OFFLINE" if desktop.offline() else "LOCAL"), bg="#12161d", fg="#7ce7d5",
                      font=("Segoe UI",10,"bold"), cursor="fleur")
     title.pack(side="left")
 
@@ -56,32 +57,32 @@ def run(host, serve, ask, db):
 
     def worker(text, watch):
         try:
-            reply = ask(text, approve=(lambda _:True) if watch else approve)
+            reply = desktop.observe(watch, vision) if watch else ask(text, approve=approve)
         except Exception as exc:
             reply = f"Request failed ({type(exc).__name__}). Check local setup."
         events.put(("answer",(reply,watch)))
 
     def send(event=None, watch=False):
         nonlocal working
-        text = "screen Summarize visible work in one sentence" if watch else field.get().strip()
+        text = "live" if watch else field.get().strip()
         if not text or working:
             return
         working = True
         if not watch:
             field.delete(0,"end")
-        show("Working locally…")
+            show("Working locally…")
         Thread(target=worker,args=(text,watch),daemon=True).start()
 
     def observe():
         if live:
-            send(watch=True)
+            send(watch=live)
 
     def toggle():
         nonlocal live
         if not live and not messagebox.askyesno("Screen analysis",
                 "Send repeated full primary-screen snapshots to local Ollama until you stop? Close sensitive windows first.",parent=root):
             return
-        live = not live
+        live = None if live else desktop.ChangeGate(threshold=1.5, heartbeat_s=60)
         watch_button.configure(text="Stop live" if live else "Live",bg="#974239" if live else "#222b36")
         if live and not working:
             observe()
@@ -103,7 +104,7 @@ def run(host, serve, ask, db):
             elif kind == "answer":
                 working = False
                 reply,watch = data
-                if not watch or live:
+                if reply and (not watch or watch is live):
                     show(reply)
                 if live:
                     root.after(8000,observe)
@@ -130,7 +131,7 @@ def run(host, serve, ask, db):
     button("Today",lambda:show(desktop.summary(db)))
     field.bind("<Return>",send)
     field.focus_set()
-    show("Type a question or try ‘remind me in 15 minutes take a break’. Drag the title to move.")
+    show("Try “offline status”, “recall lab” or “plan page down”. Drag the title to move.")
     if host:
         Thread(target=listen,daemon=True).start()
     poll()

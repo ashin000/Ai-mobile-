@@ -2,18 +2,40 @@
 
 An offline, native Android home screen built with Kotlin and Jetpack Compose. A single animated core sits at the center of a black screen. Tap the core to reveal your five-app orbit. Tap the center again to ask a question. Long-press for launcher settings. Android 8.0 or later is required.
 
-## Windows quick start
+## Offline first run on Windows
 
-Install Python 3.12 with Tcl/Tk, then double-click **Start-AURA.cmd**. It creates a virtual environment and downloads dependencies on first use. Press Enter for desktop-only use or enter the PC's Wi-Fi IPv4 address for phone pairing. Keep the console private. The floating bar stays above other windows. Drag its title to move, Enter to submit, × to exit.
-
-For local chat and screen analysis install Ollama and download the models once.
+1. Install [Python 3.12 with Tcl/Tk](https://www.python.org/downloads/windows/), [Node.js 24 LTS](https://nodejs.org/) for local note search and [Ollama](https://ollama.com/download/windows) for local AI. No paid API key or npm install is needed.
+2. Download the two models once. If you only need memory, shortcuts, files or reminders you can skip Ollama.
 
 ```powershell
 ollama pull qwen2.5:3b
 ollama pull gemma3:4b
+ollama list
 ```
 
-Use local models only. On a 6 GB GPU, switching models may take time or use CPU and system RAM. Change AURA_MODEL and AURA_VISION before launch to select other installed text and vision models. Ordinary chat includes the most recent 20 notes. Vision requests exclude notes. The PC never automatically sends a failed local request to an online model.
+3. Double-click **Start-AURA.cmd** once while online to prepare the Python environment. Close the overlay after setup. Keep this folder and its .venv together on this computer.
+4. Double-click **Start-AURA-Offline.cmd**. This path skips package downloads, disables web actions and bypasses external Freefall and MiniSkydive adapters. Press Enter for desktop only. Enter your private Wi-Fi IPv4 address for a phone on the same LAN. Keep the pairing code private.
+5. Type **offline status** in the bar. Check for Nova memory, input parser and local model availability. Drag the title to move the bar. Press Enter to submit, × to exit. The offline launcher restricts AURA's routes, not other software on the PC. A browser shortcut can still interact with a connected browser.
+
+### Verify without internet
+
+Disconnect internet while keeping local Wi-Fi if using the phone. Use the following in the bar or in My PC.
+
+| Request | Expected behavior |
+|---|---|
+| `remember My database lab is on Friday` then `recall database` | Local ranked search returns the saved note with its ID |
+| `plan page down then next tab` | Display two parsed actions without moving the cursor or calling AI |
+| `do page down then next tab` | Approve each step individually and switch focus to the target within two seconds. Declining stops the remaining steps |
+| `inbox` | Offline mode declines the web request |
+| `screen explain this window` | With PC approval and Gemma installed, analyze one local frame |
+
+The [bundled source](THIRD_PARTY.md) runs directly. Freefall recognizes local input phrases and filters repeated screen frames. MiniSkydive parses the actions and sends approved input on Windows. NovaPersonalAgent filters and ranks notes in a local Node process. No separate clone of the three apps is required.
+
+The overlay accepts up to four input steps joined by **then**. Use **plan** to preview and **do** to request execution. Unrecognized plans can request screen access for local visual guidance. Model replies are never executed automatically. The screen and keyboard controls operate on the primary display. Check the active window before approving. With phone pairing, allow time for approval and inference. Cancelling the phone request cannot undo a submitted action.
+
+On a 6 GB GPU, model loading may take time and use CPU and system RAM. In regular mode, set AURA_MODEL or AURA_VISION to choose other installed local models. The offline launcher uses the two names above. AURA calls Ollama only at 127.0.0.1 and has no automatic cloud fallback. Local chat includes up to eight relevant or recent notes. Vision requests exclude notes. The Nova filter processes up to 5,000 recent notes. If Node is unavailable, note saves and search report the missing dependency and chat runs without memory.
+
+## More commands
 
 | Try in the overlay or Android My PC | Result |
 |---|---|
@@ -21,17 +43,17 @@ Use local models only. On a 6 GB GPU, switching models may take time or use CPU 
 | `move 600 320`, `click 600 320`, `scroll down` | Primary display input after a two-second delay |
 | `key copy`, `key new tab` | Switch focus to the target window during the delay. Also supports select all, undo, next tab, back, find and refresh |
 | `write lab.txt Study graphs`, `files`, `read lab.txt`, `rename lab.txt daa.txt` | Create, list, read or rename simple text files inside ~/.aura/files without overwriting |
-| `search Python tuples`, `inbox`, `email is:unread` | Opens Google search or Gmail using your browser session |
-| `compose name@example.org Meeting at 4`, `whatsapp 919999999999 Hello` | Open a draft for manual review. The destination service receives the draft via URL and it may remain in browser history |
+| `search Python tuples`, `inbox`, `email is:unread` | Regular mode opens Google search or Gmail using your browser session |
+| `compose name@example.org Meeting at 4`, `whatsapp 919999999999 Hello` | Regular mode opens a draft for manual review. The destination service receives the draft via URL and it may remain in browser history |
 | `remind me in 15 minutes stretch`, `reminders`, `cancel reminder 1` | Persistent PC reminders. Alerts display while the overlay is running, including overdue reminders on restart |
 | `today` | Counts of AURA requests by category, including declined attempts. No continuous app or keystroke log |
 | `memory`, `remember I study AI`, `forget 1` | Shared notes in the PC database |
 
-**Live** asks before repeatedly capturing your primary screen. It samples again eight seconds after the previous response, not a video stream. Hide sensitive data first. **Stop live** stops new samples. A pending model request may finish. Screen, file, web, planner and input commands require PC approval within 35 seconds each. No raw shell or arbitrary keyboard sequences. Verify the target before approving. Commands, drafts and file contents can be visible on screen. Notes, reminders and daily counters are local plaintext in ~/.aura/memory.db.
+**Live** asks before repeatedly capturing your primary screen. It checks every eight seconds after a reply, skipping similar frames until a change or the one-minute refresh. Hide sensitive data first. **Stop live** stops new samples. A pending model request may finish. Screen, file, web and input commands require PC approval within 35 seconds each. No raw shell or arbitrary keyboard sequences. Verify the target before approving. Commands, drafts and file contents can be visible on screen. Notes, reminders and daily counters are local plaintext in ~/.aura/memory.db.
 
 On Android, enable hands-free and say **Hey AURA, computer, open calculator**, then confirm. The PC prefix uses English readback. Phone responses may be audible to others. The laptop relies on the phone for wake-word input. Shared state requires a running, paired PC on the same network.
 
-### Optional Freefall planner
+### Optional external Freefall planner in regular mode
 
 [Freefall](https://github.com/walidboulanouar/freefall) is an independent MIT-licensed Skydive alternative. Windows support is in preview. Install its Python CLI separately following its repository, check `freefall doctor` and confirm local-only providers before use. Set AURA_FREEFALL to the full path of freefall.exe. The command `plan find the Settings button` runs the CLI with `--dry-run`, the local Ollama vision model and local decider. It can capture your screen. Check the Freefall terminal for consent prompts. The Windows CLI path needs device verification. AURA never executes generated plans. Its own input controls work independently.
 
@@ -43,7 +65,13 @@ Before Android Studio sync or a command-line build, run `python3 scripts/prepare
 
 ## Ask a question
 
-In Ask AURA choose My PC for local processing or Online for OpenRouter's free-model router with your own key. Free service capacity and model availability can vary. Use **Read aloud** for on-device playback. Install offline Tamil and English voices through Android TTS settings. No paid voice key is required. Latin-script Tanglish may sound different with an English voice.
+In Ask AURA, select one of the three routes.
+
+* **Phone** works without a PC, Wi-Fi or key. Try `remember lab on Friday`, `memory`, `recall lab` or `forget 1`. This encrypted local notebook holds 200 short notes and lists ten at a time. It stays separate from PC memory. Uninstalling the app clears the notebook. This mode does not include a general-purpose language model.
+* **My PC** uses the paired laptop over the local network, including when the router has no internet. Use **Offline status** to check the companion.
+* **Online** sends the question to OpenRouter's free-model router using your own key. To avoid cloud use in the separate hands-free service, leave Flexible command phrasing off.
+
+Free service capacity and model availability can vary. Use **Read aloud** for on-device playback. Install offline Tamil and English voices through Android TTS settings. No paid voice key is required. Latin-script Tanglish may sound different with an English voice.
 
 Choose **தமிழ்**, **Tanglish**, or **English**. Tanglish shows conversational Tamil in Latin letters and keeps familiar English words. For playback, AURA asks for the same wording with Tamil words in Tamil script and sends it to the Tamil voice. Your selection is remembered. Tap **Speak** and ask your question, or type it and tap **Ask**. Voice input runs through bundled multilingual whisper.cpp on this device. Only online mode sends Ask questions to OpenRouter. The phone stores encrypted keys using Android Keystore. Source code, CI and downloadable APKs require no provider credentials.
 
@@ -53,7 +81,7 @@ AURA can use a private PC companion on your Wi-Fi. The phone and desktop CLI sha
 
 ### First run
 
-Install Python 3.12 on Windows. Open PowerShell in the repository root.
+For manual setup, install Python 3.12 and Node.js 24 on Windows. Open PowerShell in the repository root.
 
 ```powershell
 py -3.12 -m venv .venv
@@ -67,7 +95,7 @@ For general questions, install [Ollama](https://ollama.com/) on the PC, start it
 Replace the example IP with your Wi-Fi adapter's private IPv4 address.
 
 ```powershell
-.\.venv\Scripts\python.exe companion\aura.py --overlay 192.168.1.25
+.\.venv\Scripts\python.exe companion\aura.py --offline --overlay 192.168.1.25
 ```
 
 1. Use a trusted private Wi-Fi network. Allow inbound TCP 8743 only from your phone on that network. Keep this terminal running and never forward the port to the internet.
@@ -75,9 +103,9 @@ Replace the example IP with your Wi-Fi adapter's private IPv4 address.
 3. In **Ask AURA**, select **My PC** and type or speak **memory**. Look for your Tanglish preference. Try **remember my lab is on Friday**, **forget 1**, **open calculator**, **open paint** or **open notepad**. Use English command words. General replies use the selected language, with quality depending on your model.
 4. Stop with Ctrl+C to revoke the code. Each restart generates a new TLS certificate and token. Restart before 30 days when the certificate expires. Disconnect in Android to erase the phone's copy.
 
-Explicit notes, reminder entries and daily request counts persist in the companion, in plaintext under `~/.aura/memory.db`. The latest 20 notes accompany each local question. Anyone with the active code and network access can read, edit and delete notes and launch the three apps. Do not save secrets. Stop the service and remove that file to clear all notes. Stopping an Android request may leave an already submitted action running.
+Explicit notes, reminder entries and daily request counts persist in the companion, in plaintext under `~/.aura/memory.db`. Run memory to list up to 20 recent notes and recall followed by a search term for older notes. Anyone with the active code and network access can read, edit and delete notes and launch the three apps. Do not save secrets. Stop the service and remove that file to clear all notes. Stopping an Android request may leave an already submitted action running.
 
-### Optional integrations
+### Optional external integrations in regular mode
 
 * [MiniSkydive](https://github.com/MiG-NJU/MiniSkydive/tree/main/plugin/skydive-computer-use) (Apache 2.0). Install its Windows MCP server separately. Before starting AURA, set `$env:AURA_SKYDIVE` to the absolute path of `skydive-agent-mcp.exe`. AURA then dispatches the three allowed apps via `computer_open` over stdio. Unset the variable to use Windows directly. The model has no access to shell commands or screen control.
 * [NovaPersonalAgent / NearSide](https://github.com/deepnovacore/NovaPersonalAgent) (GPL v3 or later). For a desktop client supporting local stdio MCP servers, configure the following with your actual checkout paths. Approve tool calls individually. This exposes explicit AURA notes to the client and potentially its model provider. It does not copy NearSide's internal memories.
@@ -93,7 +121,7 @@ Explicit notes, reminder entries and daily request counts persist in the compani
 }
 ```
 
-Test in the client by asking it to call `recall`, then `remember` with a sample note. Ask **memory** on Android to check the result. Both integrations run as separate processes. No upstream source is bundled.
+Test in the client by asking it to call `recall`, then `remember` with a sample note. Ask **memory** on Android to check the result. These optional MCP processes are independent of the bundled offline modules.
 
 Run `.\.venv\Scripts\python.exe -m unittest discover -s companion -v` with the companion stopped to test local memory, TLS, authorization, command restrictions and the MCP server.
 
